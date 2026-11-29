@@ -156,9 +156,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .mcrow em{display:block;font-style:normal;font-size:12px;color:var(--mute)}
 .mcrow .b{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.mcrow .b i{display:block;height:100%;background:var(--acc)}
 .mcrow .n{text-align:right;white-space:nowrap}
-details.mcdet{margin-top:24px}details.mcdet summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
-.mctbl{max-height:420px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px}
-.mctbl th{position:sticky;top:0;background:var(--panel);z-index:1}
+.mctrhead{margin:32px 0 14px}.mctrhead h2{font-size:clamp(22px,2.8vw,30px)}
+.mctbl{max-height:520px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.mctbl table{font-size:15px}.mctbl th{position:sticky;top:0;background:#17171d;z-index:1;padding:12px 14px}.mctbl td{padding:12px 14px;white-space:nowrap}
+.mctbl td.num{font-variant-numeric:tabular-nums}.mcres{font-weight:600}.mcres.be{color:var(--be)}
+#mcCsvOut{margin-top:10px}
 .mcnote{margin:24px 0 0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px;max-width:80ch}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -265,9 +267,9 @@ details.mcdet{margin-top:24px}details.mcdet summary{cursor:pointer;min-height:44
     <div class="card"><h2>Chances que ton drawdown max atteigne…</h2><div id="mcDd"></div></div>
     <div class="card"><h2>Chances d'enchaîner au moins…</h2><div id="mcSt"></div></div>
    </div>
-   <details class="mcdet" id="mcDet"><summary id="mcDetS">Voir les trades de ce tirage</summary>
-    <div class="mctbl"><table><thead><tr><th>#</th><th>Résultat</th><th class="num">R</th><th class="num">Cumul</th><th class="num">Compte</th></tr></thead><tbody id="mcRows"></tbody></table></div>
-   </details>
+   <div class="toolbar mctrhead"><h2 style="margin:0" id="mcDetS">Les trades de ce tirage</h2><button class="btn ghost" id="mcCsv" type="button">Copier en CSV</button></div>
+   <div class="mctbl"><table><thead><tr><th>#</th><th>Résultat</th><th class="num">R</th><th class="num">Cumul</th><th class="num">Compte</th></tr></thead><tbody id="mcRows"></tbody></table></div>
+   <textarea id="mcCsvOut" hidden readonly aria-label="Export CSV du tirage"></textarea>
    <ul class="mcnote">
     <li>Chaque trade simulé est tiré au hasard parmi tes vrais trades de l'onglet Backtest : un gain parmi tes gains, un BE parmi tes BE, une perte parmi tes pertes, dans les mêmes proportions que ton journal. La simulation se met à jour dès que tu ajoutes un trade.</li>
     <li>Le tirage affiché est calé pour que son gain moyen, son BE moyen et sa perte moyenne tombent pile sur ceux de ton journal ; dans les 10 000 backtests, ils varient librement autour.</li>
@@ -615,7 +617,7 @@ try{mcO={...mcO,...JSON.parse(localStorage.getItem(MCK)||'{}')}}catch(e){}
 const mcSave=()=>{try{localStorage.setItem(MCK,JSON.stringify(mcO))}catch(e){}};
 const MC_S=10000;
 let mcSig='',mcRes=null,mcD=null,mcP=null,mcCur=null,mcSeed=7,mcJob=0;
-const mcNf=(x,d=0)=>x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const mcNF={},mcNf=(x,d=0)=>(mcNF[d]||(mcNF[d]=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}))).format(x);
 const mcS=(x,d=1)=>{const f=10**d,r=Math.round((x+Math.sign(x)*1e-9)*f)/f;return(r>0?'+':r<0?'−':'')+mcNf(Math.abs(r),d)};
 const mcB=x=>mcS(x,Math.abs(x)>=1000?0:1);
 const mcPc=p=>{const v=p*100;if(v===0)return'< 0,1 %';if(v===100)return'> 99,9 %';return mcNf(v,v<1||v>99?1:0)+' %'};
@@ -744,11 +746,17 @@ mcSvg.addEventListener('pointermove',mcHover);mcSvg.addEventListener('pointerdow
 mcSvg.addEventListener('pointerleave',()=>{mcTip.hidden=true;const h=$('#mcHov');if(h)h.style.display='none'});
 new ResizeObserver(()=>mcDraw()).observe($('#mcFig'));
 
+/* la liste des trades du tirage : les 300 premières lignes tout de suite, le reste par paquets pour ne pas figer la page */
+let mcRowJob=0;
 function mcRows(){
-  if(!$('#mcDet').open||!mcCur)return;
-  const risk=mcD.risk;let cum=0;
-  $('#mcRows').innerHTML=mcCur.codes.map((k,i)=>{const v=mcCur.vals[i];cum+=v;const res=k>0?'Win':k<0?'Loss':'BE';
-    return `<tr><td>${mcNf(i+1)}</td><td><span class="pill ${res}">${res}</span></td><td class="num ${v>0?'pos':v<0?'neg':''}">${mcS(v,1)}</td><td class="num">${mcS(cum,1)}</td><td class="num">${mcS(cum*risk,Math.abs(cum*risk)>=1000?0:2)} %</td></tr>`}).join('');
+  if(!mcCur)return;
+  const job=++mcRowJob,risk=mcD.risk,c=mcCur,N=c.codes.length,tb=$('#mcRows');let i=0;
+  const row=n=>{const k=c.codes[n],v=c.vals[n],cum=c.curve[n+1],lab=k>0?'Gain':k<0?'Perte':'BE',lc=k>0?'pos':k<0?'neg':'be';
+    return `<tr><td>${mcNf(n+1)}</td><td><span class="mcres ${lc}">${lab}</span></td><td class="num ${v>0?'pos':v<0?'neg':''}">${mcS(v,1)}</td><td class="num">${mcS(cum,1)}</td><td class="num">${mcS(cum*risk,Math.abs(cum*risk)>=1000?0:2)} %</td></tr>`};
+  const chunk=size=>{let h='';const e=Math.min(N,i+size);for(;i<e;i++)h+=row(i);return h};
+  tb.innerHTML=chunk(300);
+  const more=()=>{if(job!==mcRowJob||i>=N)return;tb.insertAdjacentHTML('beforeend',chunk(1500));setTimeout(more,30)};
+  setTimeout(more,30);
 }
 
 function mcRowsHTML(items){
@@ -774,7 +782,7 @@ function mcRenderAll(){
   $('#mcDd').innerHTML=mcRowsHTML(ddK.map(k=>[`${k} R`,ge(dd,k),Math.abs(k-D.dd)<1e-9?'ton max actuel':'']));
   const slo=Math.max(D.streak+1,q(ms,.05));
   $('#mcSt').innerHTML=mcRowsHTML([0,1,2,3,4,5].map(i=>slo+i).map(k=>[`${k} pertes`,ge(ms,k),k===D.streak+1?'une de plus que ton max':'']));
-  $('#mcDetS').textContent=`Voir les ${mcNf(T)} trades de ce tirage`;
+  $('#mcDetS').textContent=`Les ${mcNf(T)} trades de ce tirage`;
   mcDraw();mcRows();
 }
 
@@ -802,7 +810,12 @@ $('#mcRisk').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){m
 $('#mcUnc').addEventListener('change',e=>{mcO.unc=e.target.checked;mcSave();mcUpdate()});
 $('#mcYears').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.years=v;mcSave()}mcRenderAll()});
 $('#mcRedraw').onclick=()=>{mcSeed=(Math.random()*2147483647)|0;if(mcRes){mcSample();mcKpis();mcDraw();mcRows()}};
-$('#mcDet').addEventListener('toggle',mcRows);
+$('#mcCsv').onclick=async()=>{
+  if(!mcCur)return;const risk=mcD.risk;let cum=0;
+  const csv=['trade;resultat;R;cumul_R;compte_pct',...mcCur.codes.map((k,i)=>{const v=mcCur.vals[i];cum+=v;
+    return [i+1,k>0?'Gain':k<0?'Perte':'BE',mcNf(v,2),mcNf(cum,2),mcNf(cum*risk,2)].join(';')})].join('\n');
+  try{await navigator.clipboard.writeText(csv);$('#mcCsv').textContent='Copié ✓';setTimeout(()=>{$('#mcCsv').textContent='Copier en CSV'},2000)}
+  catch(e){const o=$('#mcCsvOut');o.hidden=false;o.value=csv;o.select()}};
 
 
 /* storage: local first, then Firebase once signed in */
