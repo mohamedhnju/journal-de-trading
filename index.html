@@ -358,10 +358,19 @@ let setT=null;
 function saveSettings(){clearTimeout(setT);setT=setTimeout(async()=>{if(col){try{await col.doc('settings').set({...settings})}catch(e){}}else lsSave()},600)}
 
 function sorted(list){return [...list].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.created||0)-(b.created||0))}
+/* partielles : 50 % de la position fermée au moment du passage à BE.
+   BE : seule la moitié touche le niveau noté -> R noté / 2.
+   Win : moitié au niveau de partielle (= BE moyen noté du même type de compte) + moitié au TP. Perte : inchangée. */
+function partLvl(m){
+  const avg=a=>a.length?a.reduce((x,t)=>x+num(t.R),0)/a.length:null;
+  const be=trades.filter(t=>t.result!=='Win'&&t.result!=='Loss'&&num(t.R)>0);
+  return avg(be.filter(t=>t.mode===m))??avg(be)??1;
+}
+function effR(t){const r=num(t.R);if(t.result==='Loss')return r;if(t.result==='Win')return 0.5*partLvl(t.mode)+0.5*r;return r/2}
 function stats(list){
   const s=sorted(list);let eq=0,peak=0,dd=0,streak=0,maxStreak=0,gp=0,gl=0,pnl=0;const curve=[0];
   let w=0,l=0,be=0,ok=0;
-  for(const t of s){const r=num(t.R);eq+=r;curve.push(eq);peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);
+  for(const t of s){const r=effR(t);eq+=r;curve.push(eq);peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);
     if(r>0)gp+=r;else gl-=r;pnl+=r*num(t.risk);
     if(t.result==='Win')w++;else if(t.result==='Loss')l++;else be++;
     if(t.result==='Loss'){streak++;maxStreak=Math.max(maxStreak,streak)}else if(t.result==='Win')streak=0;
@@ -409,7 +418,7 @@ const ro=new ResizeObserver(draw);ro.observe($('#fig'));
 function renderChallenge(){
   const ch=sorted(trades.filter(t=>t.mode==='Challenge'));
   let eq=0,peak=0,dd=0;const days={};
-  for(const t of ch){const p=num(t.R)*num(t.risk);eq+=p;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);days[t.date]=(days[t.date]||0)+p}
+  for(const t of ch){const p=effR(t)*num(t.risk);eq+=p;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);days[t.date]=(days[t.date]||0)+p}
   const worst=Math.min(0,...Object.values(days)),today=new Date().toISOString().slice(0,10),td=days[today]||0;
   const g=(label,val,max,txt,color)=>`<div class="gauge"><div class="row"><span>${esc(label)}</span><span>${esc(txt)}</span></div><div class="track"><i style="width:${Math.max(0,Math.min(100,max?val/max*100:0)).toFixed(1)}%;background:${color}"></i></div></div>`;
   const left=settings.target-eq;
@@ -434,10 +443,10 @@ function renderTable(list){
   $('#fPair').innerHTML='<option value="">Toutes les paires</option>'+pairs.map(x=>`<option${x===p?' selected':''}>${esc(x)}</option>`).join('');
   const rows=sorted(list).reverse().filter(t=>(!p||t.pair===p)&&(!r||t.result===r));
   $('#tblEmpty').hidden=!!rows.length||!trades.length;
-  $('#rows').innerHTML=rows.map(t=>{const R=num(t.R),pl=R*num(t.risk);
+  $('#rows').innerHTML=rows.map(t=>{const R=effR(t),pl=R*num(t.risk);
     const src=shotSrc(t),link=src?`<button class="thumb" data-z="${esc(t.id)}" aria-label="Voir la capture"><img src="${esc(src)}" alt="" loading="lazy"></button>`:'';
     const d=t.date?new Date(t.date+'T12:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'2-digit'}):'';
-    return `<tr><td style="white-space:nowrap">${esc(d)}</td><td><b>${esc(t.pair)}</b><br><span class="status">${esc(t.mode)}</span></td><td>${esc(t.side)}</td><td>CRT ${esc(t.zone)} · ${esc(t.tf)}<br><span class="status">Biais ${esc((t.bias||'').toLowerCase())}</span></td><td><span class="pill ${esc(t.result)}">${esc(t.result)}</span></td><td class="num ${R>0?'pos':R<0?'neg':''}">${esc(fmt(R,1))}</td><td class="num">${esc(fmt(pl))} %</td><td>${t.rules==='Oui'?'Respecté':'<span class="neg">Non respecté</span>'}</td><td class="notes">${esc(t.emotion)}${t.notes?' — '+esc(t.notes):''}${link}</td><td><div class="act"><button data-e="${esc(t.id)}" aria-label="Modifier">✎</button><button data-d="${esc(t.id)}" aria-label="Supprimer">✕</button></div></td></tr>`}).join('');
+    return `<tr><td style="white-space:nowrap">${esc(d)}</td><td><b>${esc(t.pair)}</b><br><span class="status">${esc(t.mode)}</span></td><td>${esc(t.side)}</td><td>CRT ${esc(t.zone)} · ${esc(t.tf)}<br><span class="status">Biais ${esc((t.bias||'').toLowerCase())}</span></td><td><span class="pill ${esc(t.result)}">${esc(t.result)}</span></td><td class="num ${R>0?'pos':R<0?'neg':''}" title="Noté : ${esc(fmt(num(t.R),2))} R">${esc(fmt(R,2))}</td><td class="num">${esc(fmt(pl))} %</td><td>${t.rules==='Oui'?'Respecté':'<span class="neg">Non respecté</span>'}</td><td class="notes">${esc(t.emotion)}${t.notes?' — '+esc(t.notes):''}${link}</td><td><div class="act"><button data-e="${esc(t.id)}" aria-label="Modifier">✎</button><button data-d="${esc(t.id)}" aria-label="Supprimer">✕</button></div></td></tr>`}).join('');
 }
 
 function render(){
@@ -498,7 +507,7 @@ $('#fPair').onchange=render;$('#fRes').onchange=render;
 $('#csvBtn').onclick=async()=>{
   const h=['date','paire','compte','sens','biais','crt','tf_entree','setup_respecte','resultat','R','risque_pct','pnl_pct','emotion','notes','capture'];
   const q=v=>{const s=String(v??'');return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const csv=[h.join(','),...sorted(view()).map(t=>[t.date,t.pair,t.mode,t.side,t.bias,t.zone,t.tf,t.rules,t.result,t.R,t.risk,(num(t.R)*num(t.risk)).toFixed(2),t.emotion,t.notes,t.shot?'oui':t.shotData?'oui':''].map(q).join(','))].join('\n');
+  const csv=[h.join(','),...sorted(view()).map(t=>[t.date,t.pair,t.mode,t.side,t.bias,t.zone,t.tf,t.rules,t.result,t.R,t.risk,(effR(t)*num(t.risk)).toFixed(2),t.emotion,t.notes,t.shot?'oui':t.shotData?'oui':''].map(q).join(','))].join('\n');
   try{await navigator.clipboard.writeText(csv);$('#csvBtn').textContent='Copié ✓';setTimeout(()=>{$('#csvBtn').textContent='Copier en CSV'},2000)}
   catch(e){const o=$('#csvOut');o.hidden=false;o.value=csv;o.select()}};
 
@@ -636,9 +645,8 @@ const mcYrs=y=>y<1?'moins d\'un an':y<1.5?'environ 1 an':y<20?`environ ${Math.ro
 const mcDur=m=>m<1?'moins d\'un mois':m<24?`environ ${Math.round(m)} mois`:mcYrs(m/12);
 
 function mcData(){
-  /* BE avec partielle : seule la moitié de la position est fermée au niveau noté, donc le gain réel est la moitié du R inscrit */
-  const bt=trades.filter(t=>t.mode==='Backtest').map(t=>t.result==='Win'||t.result==='Loss'?t:{...t,R:num(t.R)/2}),W=[],L=[],B=[];let risk=0;
-  for(const t of bt){const r=num(t.R);if(t.result==='Win')W.push(r);else if(t.result==='Loss')L.push(r);else B.push(r);risk+=num(t.risk)}
+    const bt=trades.filter(t=>t.mode==='Backtest'),W=[],L=[],B=[];let risk=0;
+  for(const t of bt){const r=effR(t);if(t.result==='Win')W.push(r);else if(t.result==='Loss')L.push(r);else B.push(r);risk+=num(t.risk)}
   const st=stats(bt);
   return{n:bt.length,W,L,B,risk:bt.length&&risk>0?risk/bt.length:1,dd:st.dd,streak:st.maxStreak};
 }
@@ -793,7 +801,7 @@ function mcUpdate(){
   $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcYears').value=mcO.years;
   $('#mcUncL').textContent=`Tenir compte que ${D.n} trades, c'est peu`;
   document.querySelectorAll('#mcH button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.t===mcO.t)));
-  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R (moitié du R noté, partielle)`:''}`;
+  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R (partielle 50 % comptée)`:''}`;
   const ok=D.n>=10&&D.W.length>0&&D.L.length>0;
   $('#mcEmpty').hidden=ok;$('#mcBody').hidden=!ok;
   if(!ok){mcJob++;mcRes=null;mcSig='';$('#mcBusy').textContent='';$('#mcTitle').textContent='Simulation Monte Carlo';
