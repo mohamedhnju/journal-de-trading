@@ -253,6 +253,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
    <label>Objectif %<input id="mcTarget" type="number" step="0.5" inputmode="decimal"></label>
    <label>DD max %<input id="mcMax" type="number" step="0.5" inputmode="decimal"></label>
    <label>Période du backtest (ans)<input id="mcYears" type="number" step="0.5" min="0.5" inputmode="decimal"></label>
+   <label class="mctog"><input type="checkbox" id="mcPart"> <span>Compter une partielle de 50 % au BE (tout le journal)</span></label>
    <label class="mctog"><input type="checkbox" id="mcUnc"> <span id="mcUncL">Tenir compte que mon backtest est court</span></label>
    <button class="btn ghost" id="mcRedraw" type="button">Nouveau tirage</button>
   </div>
@@ -359,15 +360,15 @@ let setT=null;
 function saveSettings(){clearTimeout(setT);setT=setTimeout(async()=>{if(col){try{await col.doc('settings').set({...settings})}catch(e){}}else lsSave()},600)}
 
 function sorted(list){return [...list].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.created||0)-(b.created||0))}
-/* partielles : 50 % de la position fermée au moment du passage à BE.
-   BE : seule la moitié touche le niveau noté -> R noté / 2.
-   Win : moitié au niveau de partielle (= BE moyen noté du même type de compte) + moitié au TP. Perte : inchangée. */
+/* Sans partielle (par défaut) : BE = 0 R (stop remonté à l'entrée), Win = R plein, Perte = R noté.
+   Avec partielle (case cochée) : 50 % fermés au passage à BE.
+   BE : R noté / 2. Win : moitié au niveau de partielle (= BE moyen noté du même type de compte) + moitié au TP. */
 function partLvl(m){
   const avg=a=>a.length?a.reduce((x,t)=>x+num(t.R),0)/a.length:null;
   const be=trades.filter(t=>t.result!=='Win'&&t.result!=='Loss'&&num(t.R)>0);
   return avg(be.filter(t=>t.mode===m))??avg(be)??1;
 }
-function effR(t){const r=num(t.R);if(t.result==='Loss')return r;if(t.result==='Win')return 0.5*partLvl(t.mode)+0.5*r;return r/2}
+function effR(t){const r=num(t.R);if(t.result==='Loss')return r;if(!settings.partial)return t.result==='Win'?r:0;if(t.result==='Win')return 0.5*partLvl(t.mode)+0.5*r;return r/2}
 function stats(list){
   const s=sorted(list);let eq=0,peak=0,dd=0,streak=0,maxStreak=0,gp=0,gl=0,pnl=0;const curve=[0];
   let w=0,l=0,be=0,ok=0;
@@ -805,10 +806,10 @@ function mcRenderAll(){
 function mcUpdate(){
   if($('#mcSec').hidden)return;
   const D=mcData();
-  $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcYears').value=mcO.years;
+  $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcPart').checked=!!settings.partial;$('#mcYears').value=mcO.years;
   $('#mcUncL').textContent=`Tenir compte que ${D.n} trades, c'est peu`;
   document.querySelectorAll('#mcH button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.t===mcO.t)));
-  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R (partielle 50 % comptée)`:''}`;
+  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R ${settings.partial?'(partielle 50 % comptée)':'(sans partielle : BE = 0 R)'}`:''}`;
   const ok=D.n>=10&&D.W.length>0&&D.L.length>0;
   $('#mcEmpty').hidden=ok;$('#mcBody').hidden=!ok;
   if(!ok){mcJob++;mcRes=null;mcSig='';$('#mcBusy').textContent='';$('#mcTitle').textContent='Simulation Monte Carlo';
@@ -823,6 +824,7 @@ function mcUpdate(){
 document.querySelector('#mcH').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;mcO.t=+b.dataset.t;mcSave();mcUpdate()});
 $('#mcRisk').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.risk=v;mcSave()}mcUpdate()});
 [['#mcTarget','target'],['#mcMax','maxDD']].forEach(([s,k])=>$(s).addEventListener('change',e=>{const v=num(e.target.value);if(v>0){settings[k]=v;saveSettings()}mcUpdate()}));
+$('#mcPart').addEventListener('change',e=>{settings.partial=e.target.checked;saveSettings();render();mcUpdate()});
 $('#mcUnc').addEventListener('change',e=>{mcO.unc=e.target.checked;mcSave();mcUpdate()});
 $('#mcYears').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.years=v;mcSave()}mcRenderAll()});
 $('#mcRedraw').onclick=()=>{mcSeed=(Math.random()*2147483647)|0;if(mcRes){mcSample();mcKpis();mcDraw();mcRows()}};
