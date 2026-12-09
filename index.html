@@ -146,7 +146,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 #mcBusy{min-height:1.2em}
 .mcfig{min-height:360px}
 .mctip{position:absolute;pointer-events:none;background:#1b1b22;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;display:grid;min-width:170px;max-width:min(280px,75%);box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:2}
-#mcKpis .kpi .v{font-size:clamp(24px,2.6vw,36px)}#mcKpis .kpi.big .v{font-size:clamp(40px,5vw,60px)}
+#mcKpis .kpi .v{font-size:clamp(24px,2.6vw,36px)}
+.mcVerdict{grid-column:1/-1;border-radius:14px;padding:14px 18px;border:2px solid}.mcVerdict .v{font-weight:600!important}.mcVerdict.ok{border-color:var(--win);background:rgba(94,224,160,.12)}.mcVerdict.ko{border-color:var(--loss);background:rgba(255,107,122,.12)}.mcVerdict.wait{border-color:var(--line)}#mcKpis .kpi.big .v{font-size:clamp(40px,5vw,60px)}
 .mcleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:14px 0 0}
 .mcleg i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-right:7px;vertical-align:middle}
 .mcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin:24px 0}
@@ -715,7 +716,13 @@ function mcKpis(){
     ['','−'+mcNf(c.dd,1)+' R','Drawdown max',''],
     ['',String(c.ms),'Pertes d\'affilée max',''],
     ['',mcNf(T),`${mcNf(c.w)} W · ${mcNf(c.l)} L · ${mcNf(c.b)} BE`,'']];
-  $('#mcKpis').innerHTML=k.map(([cn,v,l,cc])=>`<div class="kpi ${cn}"><div class="v ${cc}">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  /* verdict du challenge sur ce tirage : objectif atteint avant le DD max (depuis le plus haut), avec le risque choisi */
+  let eqp=0,pkp=0,vd=null,vn=0;
+  for(let i=0;i<c.vals.length;i++){eqp+=c.vals[i]*risk;if(eqp>pkp)pkp=eqp;
+    if(eqp>=mcP.target-1e-9){vd='ok';vn=i+1;break}if(pkp-eqp>=mcP.maxDD-1e-9){vd='ko';vn=i+1;break}}
+  const vTxt=vd==='ok'?'✅ Challenge validé':vd==='ko'?'❌ Challenge cramé':'⏳ Ni validé ni cramé';
+  const vSub=vd==='ok'?`+${mcNf(mcP.target,mcP.target%1?1:0)} % atteint au trade ${mcNf(vn)}`:vd==='ko'?`−${mcNf(mcP.maxDD,mcP.maxDD%1?1:0)} % de DD touché au trade ${mcNf(vn)}`:`Objectif pas atteint en ${mcNf(T)} trades`;
+  $('#mcKpis').innerHTML=`<div class="kpi mcVerdict ${vd||'wait'}"><div class="v ${vd==='ok'?'pos':vd==='ko'?'neg':''}">${esc(vTxt)}</div><div class="l">${esc(vSub)} · risque ${esc(mcNf(risk,risk%1?(risk*10%1?2:1):0))} % sur ce tirage</div></div>`+k.map(([cn,v,l,cc])=>`<div class="kpi ${cn}"><div class="v ${cc}">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
 }
 
 const mcSvg=$('#mcChart'),mcTip=$('#mcTip'),mcGeo={};
