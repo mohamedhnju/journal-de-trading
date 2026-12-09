@@ -636,7 +636,8 @@ const mcYrs=y=>y<1?'moins d\'un an':y<1.5?'environ 1 an':y<20?`environ ${Math.ro
 const mcDur=m=>m<1?'moins d\'un mois':m<24?`environ ${Math.round(m)} mois`:mcYrs(m/12);
 
 function mcData(){
-  const bt=trades.filter(t=>t.mode==='Backtest'),W=[],L=[],B=[];let risk=0;
+  /* BE avec partielle : seule la moitié de la position est fermée au niveau noté, donc le gain réel est la moitié du R inscrit */
+  const bt=trades.filter(t=>t.mode==='Backtest').map(t=>t.result==='Win'||t.result==='Loss'?t:{...t,R:num(t.R)/2}),W=[],L=[],B=[];let risk=0;
   for(const t of bt){const r=num(t.R);if(t.result==='Win')W.push(r);else if(t.result==='Loss')L.push(r);else B.push(r);risk+=num(t.risk)}
   const st=stats(bt);
   return{n:bt.length,W,L,B,risk:bt.length&&risk>0?risk/bt.length:1,dd:st.dd,streak:st.maxStreak};
@@ -695,7 +696,7 @@ function mcSample(){
 }
 
 function mcKpis(){
-  const c=mcCur,T=mcP.t,risk=mcD.risk,cl=v=>v>0?'pos':v<0?'neg':'';
+  const c=mcCur,T=mcP.t,risk=mcP.risk,cl=v=>v>0?'pos':v<0?'neg':'';
   const k=[['big',mcB(c.eq)+' R','R cumulés',cl(c.eq)],
     ['',c.w+c.l?Math.round(c.w/(c.w+c.l)*100)+' %':'—','Winrate',''],
     ['',mcS(c.eq/T,2)+' R','Espérance par trade',cl(c.eq)],
@@ -750,7 +751,7 @@ new ResizeObserver(()=>mcDraw()).observe($('#mcFig'));
 let mcRowJob=0;
 function mcRows(){
   if(!mcCur)return;
-  const job=++mcRowJob,risk=mcD.risk,c=mcCur,N=c.codes.length,tb=$('#mcRows');let i=0;
+  const job=++mcRowJob,risk=mcP.risk,c=mcCur,N=c.codes.length,tb=$('#mcRows');let i=0;
   const row=n=>{const k=c.codes[n],v=c.vals[n],cum=c.curve[n+1],lab=k>0?'Gain':k<0?'Perte':'BE',lc=k>0?'pos':k<0?'neg':'be';
     return `<tr><td>${mcNf(n+1)}</td><td><span class="mcres ${lc}">${lab}</span></td><td class="num ${v>0?'pos':v<0?'neg':''}">${mcS(v,1)}</td><td class="num">${mcS(cum,1)}</td><td class="num">${mcS(cum*risk,Math.abs(cum*risk)>=1000?0:2)} %</td></tr>`};
   const chunk=size=>{let h='';const e=Math.min(N,i+size);for(;i<e;i++)h+=row(i);return h};
@@ -792,7 +793,7 @@ function mcUpdate(){
   $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcYears').value=mcO.years;
   $('#mcUncL').textContent=`Tenir compte que ${D.n} trades, c'est peu`;
   document.querySelectorAll('#mcH button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.t===mcO.t)));
-  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R`:''}`;
+  $('#mcData').textContent=`À partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R (moitié du R noté, partielle)`:''}`;
   const ok=D.n>=10&&D.W.length>0&&D.L.length>0;
   $('#mcEmpty').hidden=ok;$('#mcBody').hidden=!ok;
   if(!ok){mcJob++;mcRes=null;mcSig='';$('#mcBusy').textContent='';$('#mcTitle').textContent='Simulation Monte Carlo';
@@ -811,7 +812,7 @@ $('#mcUnc').addEventListener('change',e=>{mcO.unc=e.target.checked;mcSave();mcUp
 $('#mcYears').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.years=v;mcSave()}mcRenderAll()});
 $('#mcRedraw').onclick=()=>{mcSeed=(Math.random()*2147483647)|0;if(mcRes){mcSample();mcKpis();mcDraw();mcRows()}};
 $('#mcCsv').onclick=async()=>{
-  if(!mcCur)return;const risk=mcD.risk;let cum=0;
+  if(!mcCur)return;const risk=mcP.risk;let cum=0;
   const csv=['trade;resultat;R;cumul_R;compte_pct',...mcCur.codes.map((k,i)=>{const v=mcCur.vals[i];cum+=v;
     return [i+1,k>0?'Gain':k<0?'Perte':'BE',mcNf(v,2),mcNf(cum,2),mcNf(cum*risk,2)].join(';')})].join('\n');
   try{await navigator.clipboard.writeText(csv);$('#mcCsv').textContent='Copié ✓';setTimeout(()=>{$('#mcCsv').textContent='Copier en CSV'},2000)}
