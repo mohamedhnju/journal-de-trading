@@ -720,7 +720,7 @@ function mcSample(){
     vals.push(k>0?D.W[(r()*D.W.length)|0]:k<0?D.L[(r()*D.L.length)|0]:(D.B.length?D.B[(r()*D.B.length)|0]:0))}
   [[1,D.W],[-1,D.L],[0,D.B]].forEach(([kk,pool])=>{if(!pool.length)return;let sm=0,n=0;
     codes.forEach((k,i)=>{if(k===kk){sm+=vals[i];n++}});
-    if(n){const d=mcMean(pool)-sm/n;codes.forEach((k,i)=>{if(k===kk)vals[i]=kk<0?vals[i]+d:Math.max(0,vals[i]+d)})}});
+    if(n){const d=mcMean(pool)-sm/n,lo=Math.min(...pool),hi=Math.max(...pool);codes.forEach((k,i)=>{if(k===kk)vals[i]=Math.min(hi,Math.max(lo,vals[i]+d))})}}); /* jamais en dehors de tes vrais trades : un gain reste ≥ ton plus petit gain noté (2 R) */
   let eq=0,pk=0,dd=0,cur=0,ms=0,w=0,l=0,b=0,gw=0,gb=0,gp=0,gl=0;const curve=[0];
   codes.forEach((k,i)=>{const v=vals[i];eq+=v;curve.push(eq);if(eq>pk)pk=eq;if(pk-eq>dd)dd=pk-eq;
     if(v>0)gp+=v;else gl-=v;
