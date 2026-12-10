@@ -276,7 +276,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <li>Chaque trade simulé est tiré au hasard parmi tes vrais trades de l'onglet Backtest : un gain parmi tes gains, un BE parmi tes BE, une perte parmi tes pertes, dans les mêmes proportions que ton journal. La simulation se met à jour dès que tu ajoutes un trade.</li>
     <li>Le tirage affiché est calé pour que son gain moyen, son BE moyen et sa perte moyenne tombent pile sur ceux de ton journal ; dans les 10 000 backtests, ils varient librement autour.</li>
     <li>Les pertes d'affilée se comptent comme dans ton journal : un BE ne coupe pas la série.</li>
-    <li>Le challenge est validé si le compte atteint l'objectif avant que la baisse depuis le plus haut atteigne le DD max, avec le risque challenge. La perte journalière max n'est pas simulée. Objectif et DD max sont les mêmes réglages que dans l'onglet Challenge.</li>
+    <li>Le challenge est validé si le compte atteint l'objectif avant que le compte descende à −DD max sous le capital de départ (DD fixe, comme chez Instant Funding), avec le risque challenge. La perte journalière max n'est pas simulée. Objectif et DD max sont les mêmes réglages que dans l'onglet Challenge.</li>
     <li>Le P&amp;L sur le compte utilise ton risque moyen du backtest, fixe, sans intérêts composés. Ces chiffres disent à quoi t'attendre, pas ce qui va arriver.</li>
    </ul>
   </div>
@@ -422,13 +422,13 @@ const ro=new ResizeObserver(draw);ro.observe($('#fig'));
 function renderChallenge(){
   const ch=sorted(trades.filter(t=>t.mode==='Challenge'));
   let eq=0,peak=0,dd=0;const days={};
-  for(const t of ch){const p=effR(t)*num(t.risk);eq+=p;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);days[t.date]=(days[t.date]||0)+p}
+  let sdd=0;for(const t of ch){const p=effR(t)*num(t.risk);eq+=p;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);sdd=Math.max(sdd,-eq);days[t.date]=(days[t.date]||0)+p}
   const worst=Math.min(0,...Object.values(days)),today=new Date().toISOString().slice(0,10),td=days[today]||0;
   const g=(label,val,max,txt,color)=>`<div class="gauge"><div class="row"><span>${esc(label)}</span><span>${esc(txt)}</span></div><div class="track"><i style="width:${Math.max(0,Math.min(100,max?val/max*100:0)).toFixed(1)}%;background:${color}"></i></div></div>`;
   const left=settings.target-eq;
   $('#challenge').innerHTML=!ch.length?'<p class="status">Ajoute des trades « Challenge » pour suivre ton objectif et tes limites de drawdown.</p>':
    g('Objectif de profit',Math.max(0,eq),settings.target,`${fmt(eq)} % / ${settings.target} %`,'#5ee0a0')+
-   g('Drawdown max (depuis le plus haut)',dd,settings.maxDD,`${dd.toFixed(2)} % / ${settings.maxDD} %`,dd>settings.maxDD*.7?'#ff6b7a':'var(--acc)')+
+   g('Drawdown max (fixe, depuis le capital de départ)',sdd,settings.maxDD,`${sdd.toFixed(2)} % / ${settings.maxDD} %`,sdd>settings.maxDD*.7?'#ff6b7a':'var(--acc)')+
    g('Pire journée',-worst,settings.dayDD,`${worst.toFixed(2)} % / −${settings.dayDD} %`,-worst>settings.dayDD*.7?'#ff6b7a':'var(--acc)')+
    `<p class="status">${left>0?`Il reste ${left.toFixed(2)} % pour valider.`:'Objectif atteint, bravo.'} Aujourd'hui : ${fmt(td)} % · marge DD jour : ${(settings.dayDD+Math.min(0,td)).toFixed(2)} %.</p>`;
 }
@@ -667,7 +667,7 @@ function mcPass(D,P){
     for(let t=0;t<T;t++){const u=r();
       eq+=u<pw?D.W[(r()*nW)|0]:u<pw+pl?D.L[(r()*nL)|0]:(nB?D.B[(r()*nB)|0]:0);if(eq>pk)pk=eq;
       if(eq*P.risk>=P.target-1e-9){pass++;passT.push(t+1);break}
-      if((pk-eq)*P.risk>=P.maxDD-1e-9){bust++;break}}
+      if(-eq*P.risk>=P.maxDD-1e-9){bust++;break}} /* DD fixe : depuis le capital de départ */
   }
   passT.sort((a,b)=>a-b);
   return{pass:pass/S,bust:bust/S,passMed:passT.length?passT[passT.length>>1]:null};
@@ -740,12 +740,12 @@ function mcKpis(){
     ['','−'+mcNf(c.dd,1)+' R','Drawdown max',''],
     ['',String(c.ms),'Pertes d\'affilée max',''],
     ['',mcNf(T),`${mcNf(c.w)} W · ${mcNf(c.l)} L · ${mcNf(c.b)} BE`,'']];
-  /* verdict du challenge sur ce tirage : objectif atteint avant le DD max (depuis le plus haut), avec le risque choisi */
+  /* verdict du challenge sur ce tirage : objectif atteint avant le DD max (fixe, depuis le capital de départ), avec le risque choisi */
   let eqp=0,pkp=0,vd=null,vn=0;
   for(let i=0;i<c.vals.length;i++){eqp+=c.vals[i]*risk;if(eqp>pkp)pkp=eqp;
-    if(eqp>=mcP.target-1e-9){vd='ok';vn=i+1;break}if(pkp-eqp>=mcP.maxDD-1e-9){vd='ko';vn=i+1;break}}
+    if(eqp>=mcP.target-1e-9){vd='ok';vn=i+1;break}if(-eqp>=mcP.maxDD-1e-9){vd='ko';vn=i+1;break}}
   const vTxt=vd==='ok'?'✅ Challenge validé':vd==='ko'?'❌ Challenge cramé':'⏳ Ni validé ni cramé';
-  const vSub=vd==='ok'?`+${mcNf(mcP.target,mcP.target%1?1:0)} % atteint au trade ${mcNf(vn)}`:vd==='ko'?`−${mcNf(mcP.maxDD,mcP.maxDD%1?1:0)} % de DD touché au trade ${mcNf(vn)}`:`Objectif pas atteint en ${mcNf(T)} trades`;
+  const vSub=vd==='ok'?`+${mcNf(mcP.target,mcP.target%1?1:0)} % atteint au trade ${mcNf(vn)}`:vd==='ko'?`−${mcNf(mcP.maxDD,mcP.maxDD%1?1:0)} % sous le capital de départ au trade ${mcNf(vn)}`:`Objectif pas atteint en ${mcNf(T)} trades`;
   $('#mcKpis').innerHTML=`<div class="kpi mcVerdict ${vd||'wait'}"><div class="v ${vd==='ok'?'pos':vd==='ko'?'neg':''}">${esc(vTxt)}</div><div class="l">${esc(vSub)} · risque ${esc(mcNf(risk,risk%1?(risk*10%1?2:1):0))} % sur ce tirage</div></div>`+k.map(([cn,v,l,cc])=>`<div class="kpi ${cn}"><div class="v ${cc}">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
 }
 
