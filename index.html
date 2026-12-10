@@ -656,15 +656,37 @@ function mcData(){
 }
 
 /* une simulation = un backtest de T trades ; les pertes d'affilée se comptent comme dans le journal (un BE ne coupe pas la série) */
+/* chances de valider le challenge : simulation à part, qui s'arrête dès que le challenge est validé ou cramé (instantané) */
+let mcQ=null;
+function mcPass(D,P){
+  const S=MC_S,T=P.t,r=mcRng(20261130),nW=D.W.length,nL=D.L.length,nB=D.B.length,N=D.n,passT=[];let pass=0,bust=0;
+  for(let s=0;s<S;s++){
+    let pw=nW/N,pl=nL/N;
+    if(P.unc){const a=mcGamma(nW,r),b=mcGamma(nL,r),g=mcGamma(nB,r),z=a+b+g||1;pw=a/z;pl=b/z}
+    let eq=0,pk=0;
+    for(let t=0;t<T;t++){const u=r();
+      eq+=u<pw?D.W[(r()*nW)|0]:u<pw+pl?D.L[(r()*nL)|0]:(nB?D.B[(r()*nB)|0]:0);if(eq>pk)pk=eq;
+      if(eq*P.risk>=P.target-1e-9){pass++;passT.push(t+1);break}
+      if((pk-eq)*P.risk>=P.maxDD-1e-9){bust++;break}}
+  }
+  passT.sort((a,b)=>a-b);
+  return{pass:pass/S,bust:bust/S,passMed:passT.length?passT[passT.length>>1]:null};
+}
+function mcChHTML(D,P,Q){
+  const perYear=D.n/(mcO.years||2);
+  return `<div class="card" id="mcChCard"><div class="status">${esc(`Challenge validé (+${mcNf(P.target,P.target%1?1:0)} % avant −${mcNf(P.maxDD,P.maxDD%1?1:0)} % de DD, risque ${mcNf(P.risk,P.risk%1?(P.risk*10%1?2:1):0)} %)`)}</div><div class="v">${esc(mcPc(Q.pass))}</div><p>${esc(`Compte cramé : ${mcPc(Q.bust)}.${Q.passMed?` Validé en ${Q.passMed} trades en médiane, soit ${mcDur(Q.passMed/perYear*12)} à ton rythme.`:''}`)}</p></div>`;
+}
+function mcChRefresh(D,P){const el=$('#mcChCard');if(el&&mcQ)el.outerHTML=mcChHTML(D,P,mcQ)}
 function mcSim(D,P){
   const job=++mcJob,T=P.t,S=MC_S,K=Math.min(T,200),stp=T/K,ck=Array.from({length:K},(_,k)=>Math.round((k+1)*stp));
   const fin=new Float64Array(S),dd=new Float64Array(S),ms=new Float64Array(S),cols=Array.from({length:K},()=>new Float64Array(S));
-  const r=mcRng(20261129),nW=D.W.length,nL=D.L.length,nB=D.B.length,N=D.n,passT=[];
-  let s=0,pass=0,bust=0;
+  const r=mcRng(20261129),nW=D.W.length,nL=D.L.length,nB=D.B.length,N=D.n;
+  let s=0;
+  mcQ=mcPass(D,P);mcChRefresh(D,P);
   const one=()=>{
     let pw=nW/N,pl=nL/N;
     if(P.unc){const a=mcGamma(nW,r),b=mcGamma(nL,r),g=mcGamma(nB,r),z=a+b+g||1;pw=a/z;pl=b/z}
-    let eq=0,pk=0,d=0,cur=0,m=0,done=false,ki=0;
+    let eq=0,pk=0,d=0,cur=0,m=0,ki=0;
     for(let t=0;t<T;t++){
       const u=r();let x;
       if(u<pw){x=D.W[(r()*nW)|0];cur=0}
@@ -672,7 +694,6 @@ function mcSim(D,P){
       else x=nB?D.B[(r()*nB)|0]:0;
       eq+=x;if(eq>pk)pk=eq;if(pk-eq>d)d=pk-eq;
       if(t+1===ck[ki]){cols[ki][s]=eq;ki++}
-      if(!done){if(eq*P.risk>=P.target-1e-9){done=true;pass++;passT.push(t+1)}else if((pk-eq)*P.risk>=P.maxDD-1e-9){done=true;bust++}}
     }
     fin[s]=eq;dd[s]=d;ms[s]=m;
   };
@@ -681,11 +702,11 @@ function mcSim(D,P){
     const end=performance.now()+40;
     while(s<S&&performance.now()<end){one();s++}
     if(s<S){$('#mcBusy').textContent=`Calcul de ${mcNf(S*T)} trades… ${Math.floor(s/S*100)} %`;setTimeout(tick,0);return}
-    fin.sort();dd.sort();ms.sort();cols.forEach(a=>a.sort());passT.sort((a,b)=>a-b);
+    fin.sort();dd.sort();ms.sort();cols.forEach(a=>a.sort());
     const q=(a,p)=>a[Math.round(p*(a.length-1))];
     const ge=(a,k)=>{let lo=0,hi=a.length;while(lo<hi){const mid=(lo+hi)>>1;if(a[mid]<k-1e-9)lo=mid+1;else hi=mid}return(a.length-lo)/a.length};
     mcD=D;mcP=P;mcRes={fin,dd,ms,q,ge,ck,stp,band:cols.map(a=>[q(a,.05),q(a,.25),q(a,.5),q(a,.75),q(a,.95)]),
-      pass:pass/S,bust:bust/S,passMed:passT.length?passT[passT.length>>1]:null,neg:1-ge(fin,0)};
+      pass:mcQ.pass,bust:mcQ.bust,passMed:mcQ.passMed,neg:1-ge(fin,0)};
     $('#mcBusy').textContent='';
     mcRenderAll();
   };
@@ -794,8 +815,7 @@ function mcRenderAll(){
     card(`Résultat après ${mcNf(T)} trades (médiane)`,mcS(med,0)+' R',`9 fois sur 10 entre ${mcS(q(fin,.05),0)} et ${mcS(q(fin,.95),0)} R. Fini en perte : ${mcPc(R.neg)}.`,med>0?'pos':med<0?'neg':'')+
     card('Drawdown max typique','−'+mcNf(ddMed)+' R',`1 fois sur 20 : −${mcNf(q(dd,.95))} R ou pire. Ton journal : −${mcNf(D.dd,1)} R sur ${D.n} trades.`)+
     card('Pertes d\'affilée max typiques',`${q(ms,.5)} pertes`,`1 fois sur 20 : ${q(ms,.95)} ou plus. Ton journal : ${D.streak}.`)+
-    card(`Challenge validé (+${mcNf(P.target,P.target%1?1:0)} % avant −${mcNf(P.maxDD,P.maxDD%1?1:0)} % de DD, risque ${mcNf(P.risk,P.risk%1?(P.risk*10%1?2:1):0)} %)`,mcPc(R.pass),
-      `Compte cramé : ${mcPc(R.bust)}.${R.passMed?` Validé en ${R.passMed} trades en médiane, soit ${mcDur(R.passMed/perYear*12)} à ton rythme.`:''}`);
+    mcChHTML(D,P,R);
   const dlo=Math.max(1,Math.floor(q(dd,.05))),dhi=Math.max(dlo+5,Math.ceil(q(dd,.995))),dst=[1,2,3,4,5,10,20,50].find(v=>(dhi-dlo)/v<=5)||100;
   const ddK=[];for(let k=Math.max(dst,Math.floor(dlo/dst)*dst);ddK.length<6;k+=dst)ddK.push(k);
   $('#mcDd').innerHTML=mcRowsHTML(ddK.map(k=>[`${k} R`,ge(dd,k),Math.abs(k-D.dd)<1e-9?'ton max actuel':'']));
