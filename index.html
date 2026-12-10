@@ -360,7 +360,8 @@ let setT=null;
 function saveSettings(){clearTimeout(setT);setT=setTimeout(async()=>{if(col){try{await col.doc('settings').set({...settings})}catch(e){}}else lsSave()},600)}
 
 function sorted(list){return [...list].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.created||0)-(b.created||0))}
-/* Sans partielle (par défaut) : BE = 0 R (stop remonté à l'entrée), Win = R plein, Perte = R noté.
+/* Sans partielle (par défaut) : Win = R plein, Perte = R noté.
+   BE en Backtest = 0 R (stop remonté à l'entrée) ; BE en Challenge / Réel pris avant NO_PART_FROM = R noté tel quel (partielle réellement prise), après = 0 R.
    Avec partielle (case cochée) : 50 % fermés au passage à BE.
    BE : R noté / 2. Win : moitié au niveau de partielle (= BE moyen noté du même type de compte) + moitié au TP. */
 function partLvl(m){
@@ -368,7 +369,8 @@ function partLvl(m){
   const be=trades.filter(t=>t.result!=='Win'&&t.result!=='Loss'&&num(t.R)>0);
   return avg(be.filter(t=>t.mode===m))??avg(be)??1;
 }
-function effR(t){const r=num(t.R);if(t.result==='Loss')return r;if(!settings.partial)return t.result==='Win'?r:0;if(t.result==='Win')return 0.5*partLvl(t.mode)+0.5*r;return r/2}
+const NO_PART_FROM='2026-12-10'; /* plus de partielle en Challenge / Réel à partir de cette date */
+function effR(t){const r=num(t.R);if(t.result==='Loss')return r;if(!settings.partial)return t.result==='Win'||(t.mode!=='Backtest'&&(t.date||'')<NO_PART_FROM)?r:0;if(t.result==='Win')return 0.5*partLvl(t.mode)+0.5*r;return r/2}
 function stats(list){
   const s=sorted(list);let eq=0,peak=0,dd=0,streak=0,maxStreak=0,gp=0,gl=0,pnl=0;const curve=[0];
   let w=0,l=0,be=0,ok=0;
