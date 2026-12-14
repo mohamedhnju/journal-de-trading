@@ -32,6 +32,15 @@ h2{font-weight:600;font-size:22px;margin-bottom:14px}
 @media(max-width:700px){.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"ttl" "nav" "line" "btns" "add"}
  .top #modes{justify-content:flex-start}.rgbline{display:block}.top #addBtn{justify-self:start}}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.dd{position:relative}
+.dd>.chip{display:inline-flex;align-items:center;gap:8px}
+.dd>.chip::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.dd>.chip[aria-expanded=true]::after{transform:translateY(2px) rotate(-135deg)}
+.ddmenu{position:absolute;top:calc(100% + 6px);right:0;z-index:15;min-width:190px;display:grid;padding:6px;background:#17171d;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.ddmenu a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;color:var(--mute);text-decoration:none}
+.ddmenu a:hover{background:#22222b;color:var(--ink)}
+.ddmenu a[aria-current]{color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+@media(max-width:700px){.ddmenu{right:auto;left:0}}
 .tabs{display:flex;gap:4px;margin-top:20px;border-bottom:1px solid var(--line)}
 .tabs a{flex:none;display:flex;align-items:center;min-height:46px;padding:0 18px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--rose)}
@@ -163,6 +172,31 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .mctbl td.num{font-variant-numeric:tabular-nums}.mcres{font-weight:600}.mcres.be{color:var(--be)}
 #mcCsvOut{margin-top:10px}
 .mcnote{margin:24px 0 0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px;max-width:80ch}
+/* news */
+.nwsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:22px 0 8px}
+.nwsum .card{display:grid;gap:4px;align-content:start}
+.nwsum .v{font-family:"Inter Tight",sans-serif;font-weight:300;font-size:clamp(26px,3vw,36px);line-height:1.1}
+.nwsum p{margin:0;font-size:14px;color:var(--mute)}
+.nwday{margin-top:26px}
+.nwday h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:600 17px/1.3 "Inter Tight",Inter,sans-serif}
+.nwday h3 .today{font:600 12px/1 Inter,sans-serif;text-transform:none;padding:5px 9px;border-radius:20px;background:var(--acc);color:#0a0a0d}
+.nwlist{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.nwrow{display:grid;grid-template-columns:4.2em 3.6em 1.1em minmax(0,1fr) 6.5em 6.5em;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-size:15px}
+.nwrow:first-child{border-top:0}
+.nwrow.head{font-size:12px;color:var(--mute);padding-block:9px;background:#17171d}
+.nwrow.past{opacity:.45}
+.nwrow.next{background:hsl(var(--h) 100% 60% / .08);box-shadow:inset 3px 0 0 var(--acc)}
+.nwrow .t{font-variant-numeric:tabular-nums;white-space:nowrap}
+.nwrow .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cur{display:inline-block;padding:3px 7px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.cur.USD{color:#7cc4ff;border-color:#7cc4ff55}.cur.EUR{color:#c9a7ff;border-color:#c9a7ff55}
+.imp{display:inline-block;flex:none;width:12px;height:12px;border-radius:3px;background:var(--mute)}
+.imp.High{background:#ff4d5e}.imp.Medium{background:#ffa53d}.imp.Low{background:#e3cf5a}.imp.Holiday{background:#6c6c78}
+.nwleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:14px}
+.nwleg span{display:inline-flex;align-items:center;gap:7px}
+@media(max-width:700px){.nwrow{grid-template-columns:3.6em 3.4em 1em minmax(0,1fr);gap:4px 10px}
+ .nwrow .num{grid-column:4;text-align:left;font-size:13px;color:var(--mute)}.nwrow.head{display:none}
+ .nwrow .num:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -194,9 +228,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
    <nav class="chips" id="modes" aria-label="Pages du journal">
     <a class="chip" href="#challenge" data-m="Challenge">Challenge</a>
     <a class="chip" href="#reel" data-m="Réel">Réel</a>
-    <a class="chip" href="#backtest" data-m="Backtest">Backtest</a>
+    <div class="dd" id="btDd">
+     <button type="button" class="chip" id="btBtn" aria-expanded="false" aria-controls="btMenu">Backtest</button>
+     <div class="ddmenu" id="btMenu" hidden>
+      <a href="#backtest" data-m="Backtest">Backtest</a>
+      <a href="#montecarlo" data-m="Monte Carlo">Monte Carlo</a>
+     </div>
+    </div>
     <a class="chip" href="#psychologie" data-m="Psychologie">Psychologie</a>
-    <a class="chip" href="#montecarlo" data-m="Monte Carlo">Monte Carlo</a>
+    <a class="chip" href="#news" data-m="News">News</a>
    </nav>
    <div class="rgbline" aria-hidden="true"></div>
    <div class="btns"><button class="btn ghost" id="homeBtn">← Accueil</button><button class="btn ghost" id="logoutBtn" hidden>Déconnexion</button></div>
@@ -280,6 +320,28 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <li>Le P&amp;L sur le compte utilise ton risque moyen du backtest, fixe, sans intérêts composés. Ces chiffres disent à quoi t'attendre, pas ce qui va arriver.</li>
    </ul>
   </div>
+ </div>
+</section>
+<section class="band" id="newsSec" hidden>
+ <div class="wrap">
+  <div class="mchead">
+   <div>
+    <div class="status">Calendrier économique · Forex Factory</div>
+    <h2 id="nwTitle">Les news de la semaine</h2>
+    <p class="mclede">Annonces américaines (USD) et européennes (EUR), à l'heure de ton téléphone ou de ton PC.</p>
+   </div>
+   <span class="status" id="nwState" aria-live="polite"></span>
+  </div>
+  <div class="mcctl">
+   <label>Devise<div class="seg" id="nwCur"><button type="button" data-v="">USD + EUR</button><button type="button" data-v="USD">USD</button><button type="button" data-v="EUR">EUR</button></div></label>
+   <label>Impact<div class="seg" id="nwImp"><button type="button" data-v="">Tous</button><button type="button" data-v="Medium">Moyen et fort</button><button type="button" data-v="High">Fort</button></div></label>
+   <label class="mctog"><input type="checkbox" id="nwPast"> <span>Cacher les news passées</span></label>
+   <button class="btn ghost" id="nwReload" type="button">Actualiser</button>
+  </div>
+  <div class="nwsum" id="nwSum"></div>
+  <p class="status" id="nwEmpty" hidden></p>
+  <div id="nwDays"></div>
+  <div class="nwleg"><span><i class="imp High"></i>Impact fort</span><span><i class="imp Medium"></i>Moyen</span><span><i class="imp Low"></i>Faible</span><span><i class="imp Holiday"></i>Jour férié</span></div>
  </div>
 </section>
 <section class="band" style="padding-top:0" id="tradesSec">
@@ -498,13 +560,78 @@ $('#rows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     $('#toastMsg').textContent=`Trade ${t.pair} supprimé`;$('#toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').style.display='none'},6000)}});
 $('#undo').onclick=()=>{if(lastDeleted)saveTrade(lastDeleted);lastDeleted=null;$('#toast').style.display='none'};
 
-const PAGES={challenge:['Challenge','Challenge prop firm'],reel:['Réel','Compte réel'],backtest:['Backtest','Backtest'],psychologie:['Psychologie','Psychologie'],montecarlo:['Monte Carlo','Monte Carlo']};
+/* news : calendrier Forex Factory de la semaine, USD et EUR */
+const NW_LS='journal-news-v1',NW_SRC=['https://raw.githubusercontent.com/mohamedhnju/journal-de-trading/main/news.json','news.json','https://nfs.faireconomy.media/ff_calendar_thisweek.json'];
+let nw={events:[],updated:null},nwF={cur:'',imp:'',hidePast:false},nwBusy=false,nwTimer=null;
+try{const d=JSON.parse(localStorage.getItem(NW_LS)||'{}');if(Array.isArray(d.events))nw=d;if(d.f)nwF={...nwF,...d.f}}catch(e){}
+const nwSave=()=>{try{localStorage.setItem(NW_LS,JSON.stringify({...nw,f:nwF}))}catch(e){}};
+const nwRank={Low:1,Medium:2,High:3,Holiday:0};
+const nwWeek=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return +x};
+function nwNorm(list){return(Array.isArray(list)?list:[]).filter(e=>e&&(e.country==='USD'||e.country==='EUR')&&!isNaN(new Date(e.date)))
+  .map(e=>({title:String(e.title||''),country:e.country,date:e.date,impact:e.impact||'Low',forecast:e.forecast||'',previous:e.previous||'',actual:e.actual||''}))
+  .sort((a,b)=>new Date(a.date)-new Date(b.date))}
+const nwFresh=ev=>ev.length&&ev.some(e=>nwWeek(e.date)===nwWeek(Date.now())||new Date(e.date)>Date.now());
+async function nwLoad(force){
+  if(nwBusy)return;if(!force&&nw.updated&&Date.now()-nw.updated<30*60e3&&nwFresh(nw.events)){renderNews();return}
+  nwBusy=true;$('#nwState').textContent='Chargement des news…';
+  for(const u of NW_SRC){try{
+    const r=await fetch(u+(u.startsWith('http')&&u.includes('github')||!u.startsWith('http')?'?t='+Math.floor(Date.now()/3e5):''),{cache:'no-store'});if(!r.ok)continue;
+    const j=await r.json();const ev=nwNorm(Array.isArray(j)?j:j.events);if(!nwFresh(ev))continue;
+    nw={events:ev,updated:Date.now()};nwSave();break}catch(e){}}
+  nwBusy=false;renderNews();
+  if(!nwFresh(nw.events))$('#nwState').textContent=nw.events.length?'Impossible de mettre à jour, voici les dernières news enregistrées.':''}
+const nwTime=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+function nwIn(ms){const m=Math.round(ms/6e4);if(m<1)return'maintenant';if(m<60)return`dans ${m} min`;const h=Math.floor(m/60);if(h<24)return`dans ${h} h ${String(m%60).padStart(2,'0')}`;const j=Math.floor(h/24);return`dans ${j} jour${j>1?'s':''}`}
+function renderNews(){
+  if(mode!=='News')return;
+  const now=Date.now(),all=nw.events;
+  document.querySelectorAll('#nwCur button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===nwF.cur));
+  document.querySelectorAll('#nwImp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===nwF.imp));
+  $('#nwPast').checked=nwF.hidePast;
+  const min=nwF.imp?nwRank[nwF.imp]:0;
+  const list=all.filter(e=>(!nwF.cur||e.country===nwF.cur)&&(e.impact==='Holiday'?!min:nwRank[e.impact]>=min));
+  const up=list.filter(e=>new Date(e.date)>=now-60e3&&e.impact!=='Holiday');
+  const nextHigh=all.find(e=>e.impact==='High'&&(!nwF.cur||e.country===nwF.cur)&&new Date(e.date)>=now-60e3);
+  const next=up[0];
+  const highs=list.filter(e=>e.impact==='High');
+  const today=new Date().toDateString(),todayN=list.filter(e=>new Date(e.date).toDateString()===today&&e.impact!=='Holiday');
+  $('#nwSum').innerHTML=!all.length?'':`
+   <div class="card"><div class="status">Prochaine news forte</div><div class="v">${nextHigh?nwIn(new Date(nextHigh.date)-now):'Aucune'}</div><p>${nextHigh?`<span class="cur ${nextHigh.country}">${nextHigh.country}</span> ${esc(nextHigh.title)} · ${new Date(nextHigh.date).toLocaleDateString('fr-FR',{weekday:'long'})} ${nwTime(nextHigh.date)}`:'Plus de news à fort impact cette semaine.'}</p></div>
+   <div class="card"><div class="status">Aujourd'hui</div><div class="v">${todayN.length} news</div><p>${todayN.filter(e=>e.impact==='High').length} à fort impact${next?` · prochaine à ${nwTime(next.date)}`:''}</p></div>
+   <div class="card"><div class="status">Cette semaine</div><div class="v">${highs.length} fortes</div><p>${list.filter(e=>e.impact!=='Holiday').length} news au total avec ces filtres</p></div>`;
+  const shown=nwF.hidePast?list.filter(e=>new Date(e.date)>=now-60e3||(e.impact==='Holiday'&&new Date(e.date).toDateString()===today)):list;
+  const days=new Map();shown.forEach(e=>{const k=new Date(e.date).toDateString();if(!days.has(k))days.set(k,[]);days.get(k).push(e)});
+  $('#nwEmpty').hidden=!!shown.length;
+  $('#nwEmpty').textContent=!all.length?(nwBusy?'':'Aucune news chargée pour l’instant. Vérifie ta connexion puis appuie sur Actualiser.'):'Aucune news ne correspond à ces filtres.';
+  const nk=next&&next.date+next.title;
+  $('#nwDays').innerHTML=[...days].map(([k,ev])=>{const d=new Date(k);
+    return`<div class="nwday"><h3>${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())}${k===today?'<span class="today">Aujourd’hui</span>':''}</h3>
+    <div class="nwlist"><div class="nwrow head"><span>Heure</span><span>Devise</span><span></span><span>Annonce</span><span class="num">Prévision</span><span class="num">Précédent</span></div>
+    ${ev.map(e=>{const t=new Date(e.date),hol=e.impact==='Holiday',past=!hol&&t<now-60e3;
+      return`<div class="nwrow${past?' past':''}${e.date+e.title===nk?' next':''}"><span class="t">${hol?'Férié':nwTime(e.date)}</span><span><span class="cur ${e.country}">${e.country}</span></span><i class="imp ${esc(e.impact)}" title="Impact ${({High:'fort',Medium:'moyen',Low:'faible',Holiday:'jour férié'})[e.impact]||''}"></i><span>${esc(e.title)}</span><span class="num">${e.forecast?(innerWidth<=700?'Prév. ':'')+esc(e.forecast):''}</span><span class="num">${e.previous?(innerWidth<=700?'Préc. ':'')+esc(e.previous):''}</span></div>`}).join('')}
+    </div></div>`}).join('');
+  if(!nwBusy&&nwFresh(all))$('#nwState').textContent=nw.updated?`Mis à jour ${new Date(nw.updated).toDateString()===today?'à '+nwTime(nw.updated):'le '+new Date(nw.updated).toLocaleDateString('fr-FR')}`:'';
+  clearTimeout(nwTimer);nwTimer=setTimeout(renderNews,60e3)}
+const nwSet=(k,v)=>{nwF[k]=v;nwSave();renderNews()};
+$('#nwCur').onclick=e=>{const b=e.target.closest('button');if(b)nwSet('cur',b.dataset.v)};
+$('#nwImp').onclick=e=>{const b=e.target.closest('button');if(b)nwSet('imp',b.dataset.v)};
+$('#nwPast').onchange=e=>nwSet('hidePast',e.target.checked);
+$('#nwReload').onclick=()=>nwLoad(true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='News')nwLoad()});
+
+const PAGES={challenge:['Challenge','Challenge prop firm'],reel:['Réel','Compte réel'],backtest:['Backtest','Backtest'],psychologie:['Psychologie','Psychologie'],montecarlo:['Monte Carlo','Monte Carlo'],news:['News','News']};
 function route(){const k=PAGES[location.hash.slice(1)]?location.hash.slice(1):'challenge';mode=PAGES[k][0];
   $('#chCard').hidden=mode!=='Challenge';
-  const psy=mode==='Psychologie',mc=mode==='Monte Carlo';['#heroSec','#statsSec','#tradesSec','#addBtn'].forEach(s=>$(s).hidden=psy||mc);$('#psySec').hidden=!psy;$('#mcSec').hidden=!mc;if(psy)renderPsy();
+  const psy=mode==='Psychologie',mc=mode==='Monte Carlo',nws=mode==='News';['#heroSec','#statsSec','#tradesSec','#addBtn'].forEach(s=>$(s).hidden=psy||mc||nws);$('#psySec').hidden=!psy;$('#mcSec').hidden=!mc;$('#newsSec').hidden=!nws;if(psy)renderPsy();if(nws){renderNews();nwLoad()}else clearTimeout(nwTimer);
   document.querySelectorAll('#modes a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===mode));
+  const bt=mode==='Backtest'||mode==='Monte Carlo';$('#btBtn').toggleAttribute('aria-current',bt);$('#btBtn').textContent=mode==='Monte Carlo'?'Monte Carlo':'Backtest';btMenu(false);
   $('#fPair').value='';$('#fRes').value='';render()}
 window.addEventListener('hashchange',route);
+function btMenu(open){$('#btMenu').hidden=!open;$('#btBtn').setAttribute('aria-expanded',open)}
+$('#btBtn').onclick=e=>{e.stopPropagation();btMenu($('#btMenu').hidden)};
+$('#btMenu').onclick=()=>btMenu(false);
+document.addEventListener('click',e=>{if(!e.target.closest('#btDd'))btMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#btMenu').hidden){btMenu(false);$('#btBtn').focus()}});
 $('#fPair').onchange=render;$('#fRes').onchange=render;
 [['#pTarget','target'],['#pMax','maxDD'],['#pDay','dayDD']].forEach(([s,k])=>$(s).addEventListener('change',e=>{const v=num(e.target.value);if(v>0){settings[k]=v;saveSettings();render()}}));
 

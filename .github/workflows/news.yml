@@ -1,0 +1,51 @@
+# Récupère le calendrier Forex Factory de la semaine (USD et EUR) et l'enregistre dans news.json,
+# que l'onglet News du journal affiche. Tourne toutes les 3 heures, et à la main depuis l'onglet Actions.
+name: News Forex Factory
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/news.yml']
+permissions:
+  contents: write
+concurrency:
+  group: news
+  cancel-in-progress: false
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger le calendrier de la semaine
+        run: |
+          curl -fsSL --retry 3 --retry-delay 20 -A "Mozilla/5.0 (journal-de-trading)" \
+            https://nfs.faireconomy.media/ff_calendar_thisweek.json -o /tmp/ff.json
+      - name: Garder USD et EUR
+        run: |
+          python3 - <<'PY'
+          import json, datetime
+          data = json.load(open('/tmp/ff.json', encoding='utf-8'))
+          assert isinstance(data, list) and data, 'flux vide ou invalide'
+          keep = [{k: e.get(k, '') for k in ('title', 'country', 'date', 'impact', 'forecast', 'previous')}
+                  for e in data if e.get('country') in ('USD', 'EUR')]
+          keep.sort(key=lambda e: e['date'])
+          try:
+              old = json.load(open('news.json', encoding='utf-8')).get('events')
+          except Exception:
+              old = None
+          if old == keep:
+              print('Rien de nouveau'); raise SystemExit(0)
+          out = {'source': 'Forex Factory', 'fetched': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'events': keep}
+          json.dump(out, open('news.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          print(len(keep), 'news enregistrées')
+          PY
+      - name: Enregistrer news.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json
+          git diff --cached --quiet && exit 0
+          git commit -m "News de la semaine (Forex Factory)"
+          git pull --rebase --autostash && git push
