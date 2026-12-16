@@ -1,6 +1,6 @@
 {
  "source": "Forex Factory",
- "fetched": "2026-12-15T19:42:31+00:00",
+ "fetched": "2026-12-16T09:32:44+00:00",
  "events": [
   {
    "title": "FOMC Member Musalem Speaks",
@@ -231,7 +231,7 @@
    "country": "USD",
    "date": "2026-12-16T09:45:00-05:00",
    "impact": "Low",
-   "forecast": "54.4",
+   "forecast": "54.5",
    "previous": "54.7"
   },
   {
@@ -247,7 +247,7 @@
    "country": "USD",
    "date": "2026-12-16T10:00:00-05:00",
    "impact": "Low",
-   "forecast": "26",
+   "forecast": "25",
    "previous": "25"
   },
   {
@@ -359,7 +359,7 @@
    "country": "USD",
    "date": "2026-12-17T10:00:00-05:00",
    "impact": "Low",
-   "forecast": "-0.1%",
+   "forecast": "0.2%",
    "previous": "-4.7%"
   },
   {
@@ -367,7 +367,7 @@
    "country": "USD",
    "date": "2026-12-17T10:30:00-05:00",
    "impact": "Low",
-   "forecast": "",
+   "forecast": "-43B",
    "previous": "-23B"
   },
   {
@@ -407,7 +407,7 @@
    "country": "USD",
    "date": "2026-12-18T08:30:00-05:00",
    "impact": "Low",
-   "forecast": "-327B",
+   "forecast": "-328B",
    "previous": "-246B"
   },
   {
