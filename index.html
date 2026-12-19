@@ -202,6 +202,43 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 @media(max-width:700px){.nwrow{grid-template-columns:3.6em 3.4em 1em minmax(0,1fr);gap:4px 10px}
  .nwrow .num{grid-column:4;text-align:left;font-size:13px;color:var(--mute)}.nwrow.head{display:none}
  .nwrow .num:empty{display:none}}
+/* calendrier des P&L */
+#calSec{padding-bottom:0}
+.calhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 24px;align-items:center;margin-bottom:16px}
+.calnav{display:flex;align-items:center;gap:6px}
+.calnav select{border:0;background:transparent;padding:0 6px;font:600 20px/1.2 "Inter Tight",Inter,sans-serif;cursor:pointer}
+.calnav option{background:#17171d;font:16px Inter,sans-serif}
+.calarr{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:22px;line-height:1;cursor:pointer}
+.calarr:hover{border-color:var(--acc)}.calarr:disabled{opacity:.3;cursor:default;border-color:var(--line)}
+.caltot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;justify-content:flex-end}
+.caltot b{font:300 34px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.1fr);gap:6px}
+.calgrid .ch{font-size:13px;color:var(--mute);text-align:center;padding-bottom:2px}
+.cd,.cw{display:grid;grid-template-rows:auto 1fr auto;min-height:92px;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:#1b1b22;color:var(--mute);text-align:center;font:inherit}
+.cd{cursor:pointer}.cd.x{background:transparent;cursor:default}.cd:disabled{cursor:default;opacity:.45}
+.cd .dn{font-size:13px;line-height:1.3;text-align:start}.cw .dn{font-size:13px;line-height:1.3}
+.cd .cv,.cw .cv{align-self:center;font-weight:600;font-size:18px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cd .cn,.cw .cn{font-size:12px;line-height:1.3;min-height:1.3em;white-space:nowrap}
+.cd.win{background:rgba(94,224,160,.16);border-color:rgba(94,224,160,.38)}.cd.win .cv,.cw.win .cv{color:var(--win)}
+.cd.loss{background:rgba(255,107,122,.16);border-color:rgba(255,107,122,.38)}.cd.loss .cv,.cw.loss .cv{color:var(--loss)}
+.cd.be{background:rgba(201,201,210,.12);border-color:rgba(201,201,210,.28)}.cd.be .cv,.cw.be .cv{color:var(--be)}
+.cd.win .dn,.cd.loss .dn,.cd.be .dn,.cd.win .cn,.cd.loss .cn,.cd.be .cn{color:#d3d3dc}
+@media(hover:hover){.cd:not(:disabled):not(.x):hover{border-color:var(--ink)}}.cd .ta,.cw .ta{display:none}
+.cd.today .dn{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
+.cd[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cw{background:transparent;border-color:var(--line)}
+.calday{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.calday .toolbar h3{margin:0;font:600 18px/1.3 "Inter Tight",Inter,sans-serif}
+.cdt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.cdt .w{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.cdt .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdt .nt{grid-column:1/-1;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+@media(max-width:860px){.calhead{grid-template-columns:minmax(0,1fr) auto}.caltot{grid-column:1/-1;grid-row:2;justify-content:flex-start}}
+@media(max-width:700px){#calSec .card{padding:14px 12px}#calNow{display:none}
+ .calnav{grid-column:1/-1;justify-content:space-between}.calnav select{flex:1;text-align:center;text-align-last:center}.caltot{grid-column:1}#calUnit{flex-wrap:nowrap}
+ .calgrid{gap:4px}.cd,.cw{min-height:66px;padding:5px 0;border-radius:8px}.cd .dn{padding-inline-start:6px}.cd .dn,.cw .dn,.calgrid .ch{font-size:12px}
+ .cd .cv,.cw .cv{font-size:clamp(13px,3.8vw,18px);letter-spacing:-.02em}.cd .u,.cw .u{display:none}.cd .cn,.cw .cn{font-size:11px;letter-spacing:-.01em}
+ .calgrid:not(.we){grid-template-columns:repeat(6,minmax(0,1fr))}.calgrid:not(.we) .wk,.calgrid:not(.we) .wkr{display:none}
+ .calgrid.we{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.calgrid.we .cd,.calgrid.we .cw{padding-inline:0}.calgrid.we .cv{font-size:clamp(10.5px,3vw,16px);letter-spacing:-.04em}.calgrid.we .tw{display:none}.calgrid.we .ta{display:inline}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -258,6 +295,20 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </section>
  </div>
 </header>
+
+<section class="band" id="calSec">
+ <div class="wrap">
+  <div class="card">
+   <div class="calhead">
+    <div class="calnav"><button type="button" class="calarr" id="calPrev" aria-label="Mois précédent">‹</button><select id="calMon" aria-label="Choisir le mois"></select><button type="button" class="calarr" id="calNext" aria-label="Mois suivant">›</button><button type="button" class="chip" id="calNow">Aujourd'hui</button></div>
+    <div class="caltot" id="calTot" aria-live="polite"></div>
+    <div class="seg" id="calUnit" role="group" aria-label="Unité"><button type="button" data-u="p">%</button><button type="button" data-u="R">R</button></div>
+   </div>
+   <div class="calgrid" id="calGrid"></div>
+   <div class="calday" id="calDay" hidden></div>
+  </div>
+ </div>
+</section>
 
 <section class="band" id="statsSec">
  <div class="wrap grid2">
@@ -531,7 +582,7 @@ function renderTable(list){
 
 function render(){
   const list=view(),st=stats(list);
-  renderKpis(st);curveData=st.curve;draw();renderChallenge();renderBreakdown(list);renderTable(list);
+  renderKpis(st);curveData=st.curve;draw();renderCal();renderChallenge();renderBreakdown(list);renderTable(list);
   $('#pTarget').value=settings.target;$('#pMax').value=settings.maxDD;$('#pDay').value=settings.dayDD;
   renderStrat();
   if(mode==='Monte Carlo')mcUpdate();
@@ -541,6 +592,71 @@ function renderStrat(){const c=curStrat(),bt=trades.filter(t=>t.mode==='Backtest
   $('#stMenu').innerHTML='<div class="ddh">Stratégie</div>'+Object.entries(STRATS).map(([k,S])=>{const n=bt.filter(t=>stratOf(t)===k).length;
     return `<button type="button" data-s="${k}"${k===c?' aria-current="true"':''}>${esc(S.name)}<small>${esc(S.sub)} · ${n} trade${n>1?'s':''}</small></button>`}).join('')}
 
+/* calendrier des P&L, façon Topstep : un jour = la somme des trades notés à cette date, total par semaine et par mois */
+const CAL_LS='journal-cal-v1';
+let calM=null,calSel=null,calCtx='',calU='p'; /* calM null = mois par défaut */
+try{if(localStorage.getItem(CAL_LS)==='R')calU='R'}catch(e){}
+const calP=n=>String(n).padStart(2,'0');
+const calNow=()=>{const d=new Date();return`${d.getFullYear()}-${calP(d.getMonth()+1)}-${calP(d.getDate())}`};
+const calShift=(m,k)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+k,1);return`${d.getFullYear()}-${calP(d.getMonth()+1)}`};
+const calR=v=>Math.round((v+Math.sign(v)*1e-9)*100)/100;
+const calF=(v,d=2)=>{const r=calR(v);return(r>0?'+':r<0?'−':'')+Math.abs(r).toLocaleString('fr-FR',{maximumFractionDigits:d})};
+const calUnit=()=>calU==='R'?' R':' %';
+const calVal=t=>calU==='R'?effR(t):effR(t)*num(t.risk);
+const calCls=v=>{const r=calR(v);return r>0?'win':r<0?'loss':'be'};
+const calCol=v=>({win:'pos',loss:'neg',be:''})[calCls(v)];
+const calN=n=>`${n} trade${n>1?'s':''}`;
+const calCell=(v,n)=>`<span class="cv">${calF(v,Math.abs(v)>=10?1:2)}<span class="u">${calUnit()}</span></span><span class="cn">${n}<span class="tw"> trade${n>1?'s':''}</span><span class="ta"> tr.</span></span>`;
+const calDate=(d,o)=>new Date(d+'T12:00').toLocaleDateString('fr-FR',o);
+let calLim=['',''];
+function renderCal(){
+  if($('#calSec').hidden)return;
+  const ctx=mode+'|'+(mode==='Backtest'?curStrat():'');if(ctx!==calCtx){calCtx=ctx;calM=null;calSel=null}
+  const list=sorted(view()).filter(t=>/^\d{4}-\d\d-\d\d$/.test(t.date||'')),today=calNow(),cur=today.slice(0,7);
+  const first=list.length?list[0].date.slice(0,7):cur,last=list.length?list[list.length-1].date.slice(0,7):cur;
+  const lo=first<cur?first:cur,hi=last>cur?last:cur,home=mode==='Backtest'?last:cur;
+  let M=calM||home;if(M<lo)M=lo;if(M>hi)M=hi;calLim=[lo,hi,home,M];
+  let opts='';for(let m=hi;m>=lo;m=calShift(m,-1))opts+=`<option value="${m}"${m===M?' selected':''}>${esc(calDate(m+'-01',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase()))}</option>`;
+  $('#calMon').innerHTML=opts;$('#calPrev').disabled=M<=lo;$('#calNext').disabled=M>=hi;
+  $('#calNow').textContent=mode==='Backtest'?'Dernier trade':"Aujourd'hui";$('#calNow').disabled=M===home;
+  document.querySelectorAll('#calUnit button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===calU)));
+  const days={};let tot=0,n=0;
+  for(const t of list)if(t.date.startsWith(M)){const d=days[t.date]||(days[t.date]={v:0,n:0});d.v+=calVal(t);d.n++;tot+=calVal(t);n++}
+  const dv=Object.values(days),g=dv.filter(d=>calCls(d.v)==='win').length,r=dv.filter(d=>calCls(d.v)==='loss').length;
+  $('#calTot').innerHTML=n?`<b class="${calCol(tot)}">${calF(tot)}${calUnit()}</b><span class="status">${calN(n)} · ${g} jour${g>1?'s':''} vert${g>1?'s':''} · ${r} rouge${r>1?'s':''}</span>`:'<span class="status">Aucun trade ce mois-ci</span>';
+  const y=+M.slice(0,4),mo=+M.slice(5),nd=new Date(y,mo,0).getDate(),off=(new Date(y,mo-1,1).getDay()+6)%7,rows=Math.ceil((off+nd)/7);
+  let we=false,h=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim','Sem.'].map((x,i)=>`<div class="ch${i===5||i===6?' wk':''}">${x}</div>`).join('');
+  for(let w=0;w<rows;w++){let wv=0,wn=0,hasWd=false,c='';const base=w*7-off+1;
+    for(let i=0;i<5;i++)if(base+i>=1&&base+i<=nd)hasWd=true;
+    const rc=hasWd?'':' wkr'; /* semaine qui ne contient que le week-end dans ce mois */
+    for(let i=0;i<7;i++){const k=base+i,wk=i>4?' wk':'';
+      if(k<1||k>nd){c+=`<div class="cd x${wk}${rc}"></div>`;continue}
+      const d=M+'-'+calP(k),o=days[d];if(o){wv+=o.v;wn+=o.n;if(i>4)we=true}
+      c+=`<button type="button" class="cd${o?' '+calCls(o.v):''}${d===today?' today':''}${wk}${rc}" data-day="${d}" aria-pressed="${d===calSel}"${d>today&&!o?' disabled':''} aria-label="${esc(calDate(d,{weekday:'long',day:'numeric',month:'long'}))} : ${o?calF(o.v)+calUnit()+', '+calN(o.n):'aucun trade'}"><span class="dn">${k}</span>${o?calCell(o.v,o.n):''}</button>`}
+    h+=c+`<div class="cw${wn?' '+calCls(wv):''}${rc}"><span class="dn">S${w+1}</span>${wn?calCell(wv,wn):'<span class="cv">–</span><span class="cn"></span>'}</div>`}
+  $('#calGrid').innerHTML=h;$('#calGrid').classList.toggle('we',we);
+  if(calSel&&!calSel.startsWith(M))calSel=null;
+  renderCalDay(list)}
+function renderCalDay(list){
+  const box=$('#calDay');box.hidden=!calSel;if(!calSel){box.innerHTML='';return}
+  const l=list.filter(t=>t.date===calSel),v=l.reduce((a,t)=>a+calVal(t),0);
+  box.innerHTML=`<div class="toolbar"><h3>${esc(calDate(calSel,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))}${l.length?` <span class="${calCol(v)}">${calF(v)}${calUnit()}</span>`:''}</h3><button type="button" class="btn ghost" data-add="${calSel}">+ Ajouter un trade</button></div>`+
+   (l.length?l.map(t=>{const R=effR(t),p=R*num(t.risk),src=shotSrc(t);
+    return`<div class="cdt"><span class="w"><b>${esc(t.pair)}</b><span>${esc(t.side)}</span><span class="pill ${esc(t.result)}">${esc(t.result)}</span></span><span class="num ${calCol(R)}">${calF(R)} R<br>${calF(p)} %</span><span class="act"><button type="button" data-e="${esc(t.id)}" aria-label="Modifier">✎</button></span>${t.emotion||t.notes||src?`<div class="nt">${esc([t.emotion,t.notes].filter(Boolean).join(' — '))}${src?`<button type="button" class="thumb" data-z="${esc(t.id)}" aria-label="Voir la capture"><img src="${esc(src)}" alt="" loading="lazy"></button>`:''}</div>`:''}</div>`}).join(''):'<p class="status" style="margin:0">Aucun trade ce jour-là.</p>')}
+const calGo=m=>{calM=m;calSel=null;renderCal()};
+$('#calPrev').onclick=()=>calGo(calShift(calLim[3],-1));
+$('#calNext').onclick=()=>calGo(calShift(calLim[3],1));
+$('#calNow').onclick=()=>calGo(null);
+$('#calMon').onchange=e=>calGo(e.target.value);
+$('#calUnit').onclick=e=>{const b=e.target.closest('button');if(!b)return;calU=b.dataset.u;try{localStorage.setItem(CAL_LS,calU)}catch(x){}renderCal()};
+$('#calGrid').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=b.dataset.day;calSel=calSel===d?null:d;renderCal();
+  const n=$(`#calGrid [data-day="${d}"]`);if(n)n.focus({preventScroll:true});
+  if(calSel)$('#calDay').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('#calDay').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.add)openForm(null,b.dataset.add);
+  else if(b.dataset.e)openForm(trades.find(x=>x.id===b.dataset.e));
+  else if(b.dataset.z){const t=trades.find(x=>x.id===b.dataset.z);if(t){$('#lbImg').src=shotSrc(t);$('#lb').hidden=false}}};
+
 /* form */
 const dlg=$('#dlg'),form={};
 let autoR=true,fStrat='DW';
@@ -548,7 +664,7 @@ document.querySelectorAll('.seg').forEach(s=>{s.addEventListener('click',e=>{con
   if(s.dataset.f==='result'&&autoR){$('#iR').value=b.textContent==='Win'?2:b.textContent==='Loss'?-1:0}})});
 function setSeg(f,v){form[f]=v;document.querySelectorAll(`.seg[data-f="${f}"] button`).forEach(b=>b.setAttribute('aria-pressed',b.textContent===v))}
 $('#iR').addEventListener('input',()=>{autoR=false});
-function openForm(t){
+function openForm(t,day){
   editId=t?t.id:null;
   const m=t?t.mode:mode;fStrat=m!=='Backtest'?'DW':t?stratOf(t):curStrat();
   $('#dlgTitle').textContent=(t?'Modifier le trade':'Nouveau trade')+' · '+m+(m==='Backtest'?' · '+STRATS[fStrat].name:'');
@@ -556,7 +672,7 @@ function openForm(t){
   const last=sorted(trades).pop()||{};
   const base=t||{...DEF,mode,risk:last.risk??DEF.risk,pair:last.pair||'',tf:last.tf||DEF.tf};
   ['mode','side','bias','zone','tf','rules','result','emotion'].forEach(f=>{const ok=[...document.querySelectorAll(`.seg[data-f="${f}"] button`)].some(b=>b.textContent===base[f]);const bs=[...document.querySelectorAll(`.seg[data-f="${f}"] button`)];setSeg(f,ok?base[f]:bs.some(b=>b.textContent===DEF[f])?DEF[f]:bs[0].textContent)});
-  $('#iDate').value=t?t.date:new Date().toISOString().slice(0,10);{const s=$('#iPair'),v=base.pair||'EURUSD';if(![...s.options].some(o=>o.value===v))s.add(new Option(v));s.value=v}
+  $('#iDate').value=t?t.date:day||new Date().toISOString().slice(0,10);{const s=$('#iPair'),v=base.pair||'EURUSD';if(![...s.options].some(o=>o.value===v))s.add(new Option(v));s.value=v}
   $('#iR').value=t?t.R:2;$('#iRisk').value=base.risk;$('#iNotes').value=t?.notes||'';setShot(t?{shot:t.shot,shotData:t.shotData}:null);
   autoR=!t;
   try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}
@@ -645,7 +761,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='N
 const PAGES={challenge:['Challenge','Challenge prop firm'],reel:['Réel','Compte réel'],backtest:['Backtest','Backtest'],psychologie:['Psychologie','Psychologie'],montecarlo:['Monte Carlo','Monte Carlo'],news:['News','News']};
 function route(){const k=PAGES[location.hash.slice(1)]?location.hash.slice(1):'challenge';mode=PAGES[k][0];
   $('#chCard').hidden=mode!=='Challenge';
-  const psy=mode==='Psychologie',mc=mode==='Monte Carlo',nws=mode==='News';['#heroSec','#statsSec','#tradesSec','#addBtn'].forEach(s=>$(s).hidden=psy||mc||nws);$('#psySec').hidden=!psy;$('#mcSec').hidden=!mc;$('#newsSec').hidden=!nws;if(psy)renderPsy();if(nws){renderNews();nwLoad()}else clearTimeout(nwTimer);
+  const psy=mode==='Psychologie',mc=mode==='Monte Carlo',nws=mode==='News';['#heroSec','#calSec','#statsSec','#tradesSec','#addBtn'].forEach(s=>$(s).hidden=psy||mc||nws);$('#psySec').hidden=!psy;$('#mcSec').hidden=!mc;$('#newsSec').hidden=!nws;if(psy)renderPsy();if(nws){renderNews();nwLoad()}else clearTimeout(nwTimer);
   document.querySelectorAll('#modes a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===mode));
   const bt=mode==='Backtest'||mode==='Monte Carlo';$('#btBtn').toggleAttribute('aria-current',bt);$('#btBtn').textContent=mode==='Monte Carlo'?'Monte Carlo':'Backtest';btMenu(false);$('#stDd').hidden=!bt;stMenu(false);
   $('#fPair').value='';$('#fRes').value='';render()}
