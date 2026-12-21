@@ -216,6 +216,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .calarr:hover{border-color:var(--acc)}.calarr:disabled{opacity:.3;cursor:default;border-color:var(--line)}
 .caltot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;justify-content:flex-end}
 .caltot b{font:300 34px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.calmain{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}
+.calwr{display:grid;justify-items:start;padding-left:12px;border-left:1px solid var(--line);line-height:1.15}.calwr span{font:600 18px/1.15 Inter,sans-serif;font-variant-numeric:tabular-nums}.calwr small{font-size:12px;color:var(--mute)}
 .calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.1fr);gap:6px}
 .calgrid .ch{font-size:13px;color:var(--mute);text-align:center;padding-bottom:2px}
 .cd,.cw{display:grid;grid-template-rows:auto 1fr auto;min-height:92px;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:#1b1b22;color:var(--mute);text-align:center;font:inherit}
@@ -505,7 +507,7 @@ function stats(list){
   const s=sorted(list);let eq=0,peak=0,dd=0,streak=0,maxStreak=0,gp=0,gl=0,pnl=0;const curve=[0];
   let w=0,l=0,be=0,ok=0;
   for(const t of s){const r=effR(t);eq+=r;curve.push(eq);peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);
-    if(r>0)gp+=r;else gl-=r;pnl+=r*num(t.risk);
+    if(r>0)gp+=r;else gl-=r;pnl+=r*riskOf(t);
     if(t.result==='Win')w++;else if(t.result==='Loss')l++;else be++;
     if(t.result==='Loss'){streak++;maxStreak=Math.max(maxStreak,streak)}else if(t.result==='Win')streak=0;
     if(t.rules==='Oui')ok++}
@@ -524,6 +526,9 @@ function inMode(t,m){
   if(m==='Réel')return t.mode==='Réel'||t.mode==='Challenge';
   if(m==='Challenge')return t.mode==='Challenge'||(t.mode==='Réel'&&num(t.created)>=LINK_FROM);
   return t.mode===m}
+/* onglet Trade : les % sont calculés comme si chaque trade risquait TRADE_RISK %, quel que soit le risque noté ; le Challenge garde le risque noté */
+const TRADE_RISK=0.6;
+const riskOf=t=>mode==='Réel'?TRADE_RISK:num(t.risk);
 function view(){return mode==='all'?trades:trades.filter(t=>inMode(t,mode)&&(mode!=='Backtest'||stratOf(t)===curStrat()))}
 
 function renderKpis(st){
@@ -590,7 +595,7 @@ function renderTable(list){
   $('#fPair').innerHTML='<option value="">Toutes les paires</option>'+pairs.map(x=>`<option${x===p?' selected':''}>${esc(x)}</option>`).join('');
   const rows=sorted(list).reverse().filter(t=>(!p||t.pair===p)&&(!r||t.result===r));
   $('#tblEmpty').hidden=!!rows.length||!trades.length;
-  $('#rows').innerHTML=rows.map(t=>{const R=effR(t),pl=R*num(t.risk);
+  $('#rows').innerHTML=rows.map(t=>{const R=effR(t),pl=R*riskOf(t);
     const src=shotSrc(t),link=src?`<button class="thumb" data-z="${esc(t.id)}" aria-label="Voir la capture"><img src="${esc(src)}" alt="" loading="lazy"></button>`:'';
     const d=t.date?new Date(t.date+'T12:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'2-digit'}):'';
     return `<tr><td style="white-space:nowrap">${esc(d)}</td><td><b>${esc(t.pair)}</b><br><span class="status">${esc(lab(t.mode))}</span></td><td>${esc(t.side)}</td><td>CRT ${esc(t.zone)} · ${esc(t.tf)}<br><span class="status">Biais ${esc((t.bias||'').toLowerCase())}</span></td><td><span class="pill ${esc(t.result)}">${esc(t.result)}</span></td><td class="num ${R>0?'pos':R<0?'neg':''}" title="Noté : ${esc(fmt(num(t.R),2))} R">${esc(fmt(R,2))}</td><td class="num">${esc(fmt(pl))} %</td><td>${t.rules==='Oui'?'Respecté':'<span class="neg">Non respecté</span>'}</td><td class="notes">${esc(t.emotion)}${t.notes?' — '+esc(t.notes):''}${link}</td><td><div class="act"><button data-e="${esc(t.id)}" aria-label="Modifier">✎</button><button data-d="${esc(t.id)}" aria-label="Supprimer">✕</button></div></td></tr>`}).join('');
@@ -618,7 +623,7 @@ const calShift=(m,k)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+k,1);return`
 const calR=v=>Math.round((v+Math.sign(v)*1e-9)*100)/100;
 const calF=(v,d=2)=>{const r=calR(v);return(r>0?'+':r<0?'−':'')+Math.abs(r).toLocaleString('fr-FR',{maximumFractionDigits:d})};
 const calUnit=()=>calU==='R'?' R':' %';
-const calVal=t=>calU==='R'?effR(t):effR(t)*num(t.risk);
+const calVal=t=>calU==='R'?effR(t):effR(t)*riskOf(t);
 const calCls=v=>{const r=calR(v);return r>0?'win':r<0?'loss':'be'};
 const calCol=v=>({win:'pos',loss:'neg',be:''})[calCls(v)];
 const calN=n=>`${n} trade${n>1?'s':''}`;
@@ -637,9 +642,10 @@ function renderCal(){
   $('#calNow').textContent=mode==='Backtest'?'Dernier trade':"Aujourd'hui";$('#calNow').disabled=M===home;
   document.querySelectorAll('#calUnit button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===calU)));
   const days={};let tot=0,n=0;
-  for(const t of list)if(t.date.startsWith(M)){const d=days[t.date]||(days[t.date]={v:0,n:0});d.v+=calVal(t);d.n++;tot+=calVal(t);n++}
+  let mw=0,ml=0;
+  for(const t of list)if(t.date.startsWith(M)){const d=days[t.date]||(days[t.date]={v:0,n:0});d.v+=calVal(t);d.n++;tot+=calVal(t);n++;if(t.result==='Win')mw++;else if(t.result==='Loss')ml++}
   const dv=Object.values(days),g=dv.filter(d=>calCls(d.v)==='win').length,r=dv.filter(d=>calCls(d.v)==='loss').length;
-  $('#calTot').innerHTML=n?`<b class="${calCol(tot)}">${calF(tot)}${calUnit()}</b><span class="status">${calN(n)} · ${g} jour${g>1?'s':''} vert${g>1?'s':''} · ${r} rouge${r>1?'s':''}</span>`:'<span class="status">Aucun trade ce mois-ci</span>';
+  $('#calTot').innerHTML=n?`<span class="calmain"><b class="${calCol(tot)}">${calF(tot)}${calUnit()}</b><span class="calwr" title="Winrate du mois, hors BE"><span>${mw+ml?Math.round(mw/(mw+ml)*100)+' %':'—'}</span><small>winrate</small></span></span><span class="status">${calN(n)} · ${g} jour${g>1?'s':''} vert${g>1?'s':''} · ${r} rouge${r>1?'s':''}</span>`:'<span class="status">Aucun trade ce mois-ci</span>';
   const y=+M.slice(0,4),mo=+M.slice(5),nd=new Date(y,mo,0).getDate(),off=(new Date(y,mo-1,1).getDay()+6)%7,rows=Math.ceil((off+nd)/7);
   let we=false,h=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim','Sem.'].map((x,i)=>`<div class="ch${i===5||i===6?' wk':''}">${x}</div>`).join('');
   for(let w=0;w<rows;w++){let wv=0,wn=0,hasWd=false,c='';const base=w*7-off+1;
@@ -657,7 +663,7 @@ function renderCalDay(list){
   const box=$('#calDay');box.hidden=!calSel;if(!calSel){box.innerHTML='';return}
   const l=list.filter(t=>t.date===calSel),v=l.reduce((a,t)=>a+calVal(t),0);
   box.innerHTML=`<div class="toolbar"><h3>${esc(calDate(calSel,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))}${l.length?` <span class="${calCol(v)}">${calF(v)}${calUnit()}</span>`:''}</h3><button type="button" class="btn ghost" data-add="${calSel}">+ Ajouter un trade</button></div>`+
-   (l.length?l.map(t=>{const R=effR(t),p=R*num(t.risk),src=shotSrc(t);
+   (l.length?l.map(t=>{const R=effR(t),p=R*riskOf(t),src=shotSrc(t);
     return`<div class="cdt"><span class="w"><b>${esc(t.pair)}</b><span>${esc(t.side)}</span><span class="pill ${esc(t.result)}">${esc(t.result)}</span></span><span class="num ${calCol(R)}">${calF(R)} R<br>${calF(p)} %</span><span class="act"><button type="button" data-e="${esc(t.id)}" aria-label="Modifier">✎</button></span>${t.emotion||t.notes||src?`<div class="nt">${esc([t.emotion,t.notes].filter(Boolean).join(' — '))}${src?`<button type="button" class="thumb" data-z="${esc(t.id)}" aria-label="Voir la capture"><img src="${esc(src)}" alt="" loading="lazy"></button>`:''}</div>`:''}</div>`}).join(''):'<p class="status" style="margin:0">Aucun trade ce jour-là.</p>')}
 const calGo=m=>{calM=m;calSel=null;renderCal()};
 $('#calPrev').onclick=()=>calGo(calShift(calLim[3],-1));
@@ -800,7 +806,7 @@ $('#fPair').onchange=render;$('#fRes').onchange=render;
 $('#csvBtn').onclick=async()=>{
   const h=['date','paire','compte','strategie','sens','biais','crt','tf_entree','setup_respecte','resultat','R','risque_pct','pnl_pct','emotion','notes','capture'];
   const q=v=>{const s=String(v??'');return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const csv=[h.join(','),...sorted(view()).map(t=>[t.date,t.pair,lab(t.mode),t.mode==='Backtest'?STRATS[stratOf(t)].name:'',t.side,t.bias,t.zone,t.tf,t.rules,t.result,t.R,t.risk,(effR(t)*num(t.risk)).toFixed(2),t.emotion,t.notes,t.shot?'oui':t.shotData?'oui':''].map(q).join(','))].join('\n');
+  const csv=[h.join(','),...sorted(view()).map(t=>[t.date,t.pair,lab(t.mode),t.mode==='Backtest'?STRATS[stratOf(t)].name:'',t.side,t.bias,t.zone,t.tf,t.rules,t.result,t.R,riskOf(t),(effR(t)*riskOf(t)).toFixed(2),t.emotion,t.notes,t.shot?'oui':t.shotData?'oui':''].map(q).join(','))].join('\n');
   try{await navigator.clipboard.writeText(csv);$('#csvBtn').textContent='Copié ✓';setTimeout(()=>{$('#csvBtn').textContent='Copier en CSV'},2000)}
   catch(e){const o=$('#csvOut');o.hidden=false;o.value=csv;o.select()}};
 
