@@ -520,7 +520,7 @@ function inMode(t,m){
   if(m==='Challenge')return t.mode==='Challenge'||(t.mode==='Réel'&&num(t.created)>=LINK_FROM);
   return t.mode===m}
 /* onglet Trade : les % sont calculés comme si chaque trade risquait TRADE_RISK %, quel que soit le risque noté ; le Challenge garde le risque noté */
-const TRADE_RISK=0.6;
+const TRADE_RISK=0.5;
 const riskOf=t=>mode==='Réel'?TRADE_RISK:num(t.risk);
 function view(){return mode==='all'?trades:trades.filter(t=>inMode(t,mode)&&(mode!=='Backtest'||stratOf(t)===curStrat()))}
 
