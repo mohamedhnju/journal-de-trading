@@ -176,10 +176,6 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .mctbl table{font-size:15px}.mctbl th{position:sticky;top:0;background:#17171d;z-index:1;padding:12px 14px}.mctbl td{padding:12px 14px;white-space:nowrap}
 .mctbl td.num{font-variant-numeric:tabular-nums}.mcres{font-weight:600}.mcres.be{color:var(--be)}
 #mcCsvOut{margin-top:10px}
-.mctbl tr.mcpayrow td{background:rgba(94,224,160,.09);border-top:2px solid var(--win);border-bottom:2px solid var(--win)}
-.mctbl tr.mcpayrow td:first-child{border-left:2px solid var(--win)}.mctbl tr.mcpayrow td:last-child{border-right:2px solid var(--win)}
-.mcpay{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:rgba(94,224,160,.18);color:var(--win);vertical-align:1px}
-#mcPayS{margin:-4px 0 12px}
 .mcnote{margin:24px 0 0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px;max-width:80ch}
 /* news */
 .nwsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:22px 0 8px}
@@ -360,7 +356,6 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
    <label>Objectif %<input id="mcTarget" type="number" step="0.5" inputmode="decimal"></label>
    <label>DD max %<input id="mcMax" type="number" step="0.5" inputmode="decimal"></label>
    <label>Période du backtest (ans)<input id="mcYears" type="number" step="0.5" min="0.5" inputmode="decimal"></label>
-   <label>Payout tous les + %<input id="mcPay" type="number" step="0.5" min="0.1" inputmode="decimal"></label>
    <label class="mctog"><input type="checkbox" id="mcPart"> <span>Compter une partielle de 50 % au BE (tout le journal)</span></label>
    <label class="mctog"><input type="checkbox" id="mcUnc"> <span id="mcUncL">Tenir compte que mon backtest est court</span></label>
    <button class="btn ghost" id="mcRedraw" type="button">Nouveau tirage</button>
@@ -378,14 +373,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="card"><h2>Chances d'enchaîner au moins…</h2><div id="mcSt"></div></div>
    </div>
    <div class="toolbar mctrhead"><h2 style="margin:0" id="mcDetS">Les trades de ce tirage</h2><button class="btn ghost" id="mcCsv" type="button">Copier en CSV</button></div>
-   <p class="status" id="mcPayS" aria-live="polite"></p>
    <div class="mctbl"><table><thead><tr><th>#</th><th>Résultat</th><th class="num">R</th><th class="num">Cumul</th><th class="num">Compte</th></tr></thead><tbody id="mcRows"></tbody></table></div>
    <textarea id="mcCsvOut" hidden readonly aria-label="Export CSV du tirage"></textarea>
    <ul class="mcnote">
     <li>Chaque trade simulé est tiré au hasard parmi tes vrais trades de l'onglet Backtest : un gain parmi tes gains, un BE parmi tes BE, une perte parmi tes pertes, dans les mêmes proportions que ton journal. La simulation se met à jour dès que tu ajoutes un trade.</li>
     <li>Le tirage affiché est calé pour que son gain moyen, son BE moyen et sa perte moyenne tombent pile sur ceux de ton journal ; dans les 10 000 backtests, ils varient librement autour.</li>
     <li>Les pertes d'affilée se comptent comme dans ton journal : un BE ne coupe pas la série.</li>
-    <li>Payout (lignes encadrées en vert) : dès que le compte a pris le pourcentage choisi depuis le dernier retrait, tu retires tes gains, et le compteur repart de là pour le payout suivant. La colonne Compte reste le total gagné depuis le début, retraits compris.</li>
     <li>Le challenge est validé si le compte atteint l'objectif avant que le compte descende à −DD max sous le capital de départ (DD fixe, comme chez Instant Funding), avec le risque challenge. La perte journalière max n'est pas simulée. Objectif et DD max sont les mêmes réglages que dans l'onglet Challenge.</li>
     <li>Le P&amp;L sur le compte utilise ton risque moyen du backtest, fixe, sans intérêts composés. Ces chiffres disent à quoi t'attendre, pas ce qui va arriver.</li>
    </ul>
@@ -920,7 +913,7 @@ $('#psyNext').onclick=psyNext;
 
 /* monte carlo : des milliers de backtests simulés à partir de tes vrais trades backtest */
 const MCK='journal-mc-v1';
-let mcO={t:10000,risk:2,unc:false,years:2,payout:2};
+let mcO={t:10000,risk:2,unc:false,years:2};
 try{mcO={...mcO,...JSON.parse(localStorage.getItem(MCK)||'{}')}}catch(e){}
 const mcSave=()=>{try{localStorage.setItem(MCK,JSON.stringify(mcO))}catch(e){}};
 const MC_S=10000;
@@ -1081,20 +1074,13 @@ mcSvg.addEventListener('pointermove',mcHover);mcSvg.addEventListener('pointerdow
 mcSvg.addEventListener('pointerleave',()=>{mcTip.hidden=true;const h=$('#mcHov');if(h)h.style.display='none'});
 new ResizeObserver(()=>mcDraw()).observe($('#mcFig'));
 
-/* payouts du tirage : un payout dès que le compte a pris +mcO.payout % depuis le dernier retrait ; les gains sont retirés, le palier repart de là */
-function mcPayouts(c,risk){
-  const X=mcO.payout,N=c.codes.length,f=new Uint8Array(N);let base=0,n=0,tot=0,first=0;
-  if(X>0)for(let i=0;i<N;i++){const acc=c.curve[i+1]*risk;if(acc-base>=X-1e-9){f[i]=1;n++;tot+=acc-base;base=acc;if(!first)first=i+1}}
-  return{f,n,tot,first}}
 /* la liste des trades du tirage : les 300 premières lignes tout de suite, le reste par paquets pour ne pas figer la page */
 let mcRowJob=0;
 function mcRows(){
   if(!mcCur)return;
-  const job=++mcRowJob,risk=mcP.risk,c=mcCur,N=c.codes.length,tb=$('#mcRows'),pay=mcPayouts(c,risk);let i=0;
-  const X=mcO.payout,pn=pay.n,pTxt=mcNf(X,X%1?(X*10%1?2:1):0);
-  $('#mcPayS').textContent=!(X>0)?'':pn?`${mcNf(pn)} payout${pn>1?'s':''} sur ce tirage (encadré${pn>1?'s':''} en vert), soit ${mcS(pay.tot,Math.abs(pay.tot)>=1000?0:2)} % retirés au total. Premier payout au trade ${mcNf(pay.first)}.`:`Aucun payout sur ce tirage : le compte n'a jamais pris +${pTxt} % depuis le départ.`;
-  const row=n=>{const k=c.codes[n],v=c.vals[n],cum=c.curve[n+1],lab=k>0?'Gain':k<0?'Perte':'BE',lc=k>0?'pos':k<0?'neg':'be',p=pay.f[n];
-    return `<tr${p?' class="mcpayrow"':''}><td>${mcNf(n+1)}</td><td><span class="mcres ${lc}">${lab}</span>${p?'<span class="mcpay">Payout</span>':''}</td><td class="num ${v>0?'pos':v<0?'neg':''}">${mcS(v,1)}</td><td class="num">${mcS(cum,1)}</td><td class="num">${mcS(cum*risk,Math.abs(cum*risk)>=1000?0:2)} %</td></tr>`};
+  const job=++mcRowJob,risk=mcP.risk,c=mcCur,N=c.codes.length,tb=$('#mcRows');let i=0;
+  const row=n=>{const k=c.codes[n],v=c.vals[n],cum=c.curve[n+1],lab=k>0?'Gain':k<0?'Perte':'BE',lc=k>0?'pos':k<0?'neg':'be';
+    return `<tr><td>${mcNf(n+1)}</td><td><span class="mcres ${lc}">${lab}</span></td><td class="num ${v>0?'pos':v<0?'neg':''}">${mcS(v,1)}</td><td class="num">${mcS(cum,1)}</td><td class="num">${mcS(cum*risk,Math.abs(cum*risk)>=1000?0:2)} %</td></tr>`};
   const chunk=size=>{let h='';const e=Math.min(N,i+size);for(;i<e;i++)h+=row(i);return h};
   tb.innerHTML=chunk(300);
   const more=()=>{if(job!==mcRowJob||i>=N)return;tb.insertAdjacentHTML('beforeend',chunk(1500));setTimeout(more,30)};
@@ -1130,7 +1116,7 @@ function mcRenderAll(){
 function mcUpdate(){
   if($('#mcSec').hidden)return;
   const D=mcData();
-  $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcPart').checked=!!settings.partial;$('#mcYears').value=mcO.years;$('#mcPay').value=mcO.payout;
+  $('#mcTarget').value=settings.target;$('#mcMax').value=settings.maxDD;$('#mcRisk').value=mcO.risk;$('#mcUnc').checked=!!mcO.unc;$('#mcPart').checked=!!settings.partial;$('#mcYears').value=mcO.years;
   $('#mcUncL').textContent=`Tenir compte que ${D.n} trades, c'est peu`;
   document.querySelectorAll('#mcH button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.t===mcO.t)));
   $('#mcData').textContent=`${STRATS[curStrat()].name} · à partir de tes ${D.n} trades backtest · ${D.W.length} W · ${D.L.length} L · ${D.B.length} BE${D.W.length?` · gain moyen ${mcS(mcMean(D.W),2)} R`:''}${D.B.length?` · BE moyen ${mcS(mcMean(D.B),2)} R ${settings.partial?'(partielle 50 % comptée)':'(sans partielle : BE = 0 R)'}`:''}`;
@@ -1151,12 +1137,11 @@ $('#mcRisk').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){m
 $('#mcPart').addEventListener('change',e=>{settings.partial=e.target.checked;saveSettings();render();mcUpdate()});
 $('#mcUnc').addEventListener('change',e=>{mcO.unc=e.target.checked;mcSave();mcUpdate()});
 $('#mcYears').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.years=v;mcSave()}mcRenderAll()});
-$('#mcPay').addEventListener('change',e=>{const v=num(e.target.value);if(v>0){mcO.payout=v;mcSave()}else e.target.value=mcO.payout;mcRows()});
 $('#mcRedraw').onclick=()=>{mcSeed=(Math.random()*2147483647)|0;if(mcRes){mcSample();mcKpis();mcDraw();mcRows()}};
 $('#mcCsv').onclick=async()=>{
-  if(!mcCur)return;const risk=mcP.risk,pay=mcPayouts(mcCur,risk);let cum=0;
-  const csv=['trade;resultat;R;cumul_R;compte_pct;payout',...mcCur.codes.map((k,i)=>{const v=mcCur.vals[i];cum+=v;
-    return [i+1,k>0?'Gain':k<0?'Perte':'BE',mcNf(v,2),mcNf(cum,2),mcNf(cum*risk,2),pay.f[i]?'oui':''].join(';')})].join('\n');
+  if(!mcCur)return;const risk=mcP.risk;let cum=0;
+  const csv=['trade;resultat;R;cumul_R;compte_pct',...mcCur.codes.map((k,i)=>{const v=mcCur.vals[i];cum+=v;
+    return [i+1,k>0?'Gain':k<0?'Perte':'BE',mcNf(v,2),mcNf(cum,2),mcNf(cum*risk,2)].join(';')})].join('\n');
   try{await navigator.clipboard.writeText(csv);$('#mcCsv').textContent='Copié ✓';setTimeout(()=>{$('#mcCsv').textContent='Copier en CSV'},2000)}
   catch(e){const o=$('#mcCsvOut');o.hidden=false;o.value=csv;o.select()}};
 
