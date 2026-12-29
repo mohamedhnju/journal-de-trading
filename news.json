@@ -1,6 +1,6 @@
 {
  "source": "Forex Factory",
- "fetched": "2026-12-28T22:48:29+00:00",
+ "fetched": "2026-12-29T17:27:14+00:00",
  "events": [
   {
    "title": "Goods Trade Balance",
@@ -87,7 +87,7 @@
    "country": "USD",
    "date": "2026-12-30T10:30:00-05:00",
    "impact": "Low",
-   "forecast": "",
+   "forecast": "-0.5M",
    "previous": "0.8M"
   },
   {
